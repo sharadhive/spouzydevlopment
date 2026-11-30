@@ -160,6 +160,17 @@ router.get('/homepage-sections', async (req, res, next) => {
   }
 });
 
+// Public Tracking & Ads IDs (only the tools the administrator switched on)
+router.get('/tracking', async (req, res, next) => {
+  try {
+    const data = await require('../services/tracking.service').publicConfig();
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Public Social Links
 router.get('/social-links', async (req, res, next) => {
   try {

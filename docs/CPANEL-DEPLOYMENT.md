@@ -147,7 +147,7 @@ Restart the app in **Setup Node.js App** after every upload or `.env` change.
 ```bash
 cd ~/spouzy
 npm install --omit=dev
-npm run db:migrate        # adds new tables/columns/permissions (e.g. offers, bills, notifications, FAQ pages, stories, blog banners, student / ex-servicemen IDs); keeps all existing data
+npm run db:migrate        # adds new tables/columns/permissions (e.g. offers, bills, notifications, FAQ pages, stories, blog banners, student / ex-servicemen IDs, tracking & ads); keeps all existing data
 npm run db:seed           # adds missing starting content only; never overwrites your edits
 npm run content:check     # reports any image that does not exist (changes nothing)
 ```
@@ -181,6 +181,23 @@ Adjust the Node path to the one shown in **Setup Node.js App**.
 
 While the driver is off, the booking page says "Online payment integration is coming soon", paid slots are
 still reserved (payment pending), and staff see them under Appointments → payment pending.
+
+---
+
+## 8b. Connect Google Analytics, Google Ads, Meta Pixel and Microsoft Clarity (when you are ready)
+
+No code or server change is needed. Admin panel → **Settings & Drivers → Tracking & Ads**:
+
+1. Paste the IDs: Google Analytics `G-…`, Google Ads `AW-…` plus a conversion label per goal, Meta Pixel
+   (a long number), Clarity project ID, and only if you use it Google Tag Manager `GTM-…`.
+   A whole code snippet also works; the ID is picked out of it.
+2. Tick **On** for each tool and keep **Ask visitors first** ticked (cookie banner). Save.
+3. The website uses the new settings within a minute. Check with the steps under "How to check that it works".
+
+Every booking, enquiry, customer account and order also shows where it came from (for example
+"Google Ads · Pre-Marriage Mumbai") in the admin lists, and the panel's table "Where customers come from"
+adds it up with paid revenue. For named campaigns, add `?utm_source=…&utm_medium=…&utm_campaign=…`
+to the links in your ads, posts and emails (Google Ads and Meta add their own click IDs automatically).
 
 ---
 

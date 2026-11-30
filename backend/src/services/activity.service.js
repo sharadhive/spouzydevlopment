@@ -7,7 +7,7 @@ const { CustomerActivity, User, Role } = require('../models');
 const { todayIST, istDayStartUtc, addDays } = require('../config/time');
 
 const CLIENT_EVENTS = ['page_view', 'click', 'booking_step'];
-const SERVER_EVENTS = ['signup', 'login', 'login_failed', 'logout', 'password_changed', 'profile_updated',
+const SERVER_EVENTS = ['signup', 'login', 'login_failed', 'logout', 'password_changed', 'password_reset_requested', 'password_reset', 'profile_updated',
   'cart_add', 'cart_remove', 'checkout', 'payment', 'booking', 'chat'];
 const EVENT_LABELS = {
   page_view: 'Opened page',
@@ -18,6 +18,8 @@ const EVENT_LABELS = {
   login_failed: 'Wrong password',
   logout: 'Logged out',
   password_changed: 'Changed password',
+  password_reset_requested: 'Asked for a password reset code',
+  password_reset: 'Reset password with email code',
   profile_updated: 'Updated details',
   cart_add: 'Added to cart',
   cart_remove: 'Removed from cart',

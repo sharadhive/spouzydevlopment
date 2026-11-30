@@ -7,6 +7,7 @@ const { sendError } = require('../config/validation');
 router.post('/', submissionLimiter, async (req, res) => {
   try {
     const result = await enquiryService.submitEnquiry(req.body || {});
+    if (!result.duplicate) await require('../services/tracking.service').recordSource('enquiry', result.id, req);
     res.status(result.duplicate ? 200 : 201).json({
       success: true,
       duplicate: !!result.duplicate,

@@ -8,6 +8,7 @@ import { errorText, Toggle, FormActions } from '../components/content/common';
 import HelpBox from '../components/HelpBox';
 import OffersPanel from '../components/OffersPanel';
 import BillsPanel from '../components/BillsPanel';
+import SourceBadge from '../components/SourceBadge';
 
 export const ORDER_STATUSES = ['pending_payment', 'paid', 'confirmed', 'completed', 'cancelled'];
 const ORDER_LABELS = { pending_payment: 'Awaiting payment', paid: 'Paid', confirmed: 'Confirmed (free)', completed: 'Completed', cancelled: 'Cancelled' };
@@ -96,7 +97,7 @@ function OrdersPanel({ onMessage, initialStatus }) {
               <tr><td colSpan="8" style={{ textAlign: 'center', padding: '24px', color: '#999' }}>No orders yet.</td></tr>
             ) : data.orders.map(o => (
               <tr key={o.id}>
-                <td><strong style={{ color: 'var(--sp-copper)' }}>{o.order_no}</strong><div><small style={{ color: '#888' }}>{formatDateTimeIST(o.created_at)}</small></div></td>
+                <td><strong style={{ color: 'var(--sp-copper)' }}>{o.order_no}</strong><div><small style={{ color: '#888' }}>{formatDateTimeIST(o.created_at)}</small></div><SourceBadge source={o.ad_source} /></td>
                 <td>{o.customer?.name}<div><small style={{ color: '#888' }}>{o.customer?.email}</small></div></td>
                 <td><small>{o.items.map(i => `${i.name}${i.quantity > 1 ? ` × ${i.quantity}` : ''}`).join(', ')}</small></td>
                 <td><strong>{o.total_minor ? inr(o.total_inr) : 'Free'}</strong></td>
@@ -384,10 +385,10 @@ function PackagesPanel({ onMessage, registerAdd }) {
 /* ------------------------------------------------------------------ */
 const EVENT_ICONS = {
   page_view: 'fa-file-o', click: 'fa-hand-pointer-o', signup: 'fa-user-plus', login: 'fa-sign-in', login_failed: 'fa-exclamation-triangle',
-  logout: 'fa-sign-out', password_changed: 'fa-key', profile_updated: 'fa-id-card-o', cart_add: 'fa-cart-plus', cart_remove: 'fa-trash-o',
+  logout: 'fa-sign-out', password_changed: 'fa-key', password_reset_requested: 'fa-envelope-o', password_reset: 'fa-key', profile_updated: 'fa-id-card-o', cart_add: 'fa-cart-plus', cart_remove: 'fa-trash-o',
   checkout: 'fa-shopping-bag', payment: 'fa-inr', booking: 'fa-calendar-check-o', booking_step: 'fa-calendar'
 };
-const KEY_EVENTS = ['signup', 'login', 'login_failed', 'logout', 'booking', 'checkout', 'payment', 'cart_add', 'cart_remove', 'profile_updated', 'password_changed'];
+const KEY_EVENTS = ['signup', 'login', 'login_failed', 'logout', 'booking', 'checkout', 'payment', 'cart_add', 'cart_remove', 'profile_updated', 'password_changed', 'password_reset'];
 
 function dayKey(at) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(at));
@@ -577,7 +578,7 @@ function CustomersPanel({ onMessage }) {
                 <tr><td colSpan="8" style={{ textAlign: 'center', padding: '24px', color: '#999' }}>No customer accounts yet.</td></tr>
               ) : data.customers.map(c => (
                 <tr key={c.id}>
-                  <td><strong>{c.name}</strong><div><small style={{ color: '#888' }}>{c.email}</small></div></td>
+                  <td><strong>{c.name}</strong><div><small style={{ color: '#888' }}>{c.email}</small></div><SourceBadge source={c.ad_source} /></td>
                   <td>{c.phone}</td>
                   <td>{formatDateIST(c.joined)}</td>
                   <td>

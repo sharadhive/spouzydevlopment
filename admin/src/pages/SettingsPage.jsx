@@ -3,6 +3,8 @@ import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { formatDateTimeIST } from '../constants/statuses';
 import HelpBox from '../components/HelpBox';
+import MailDriverPanel from '../components/MailDriverPanel';
+import TrackingPanel from '../components/TrackingPanel';
 
 // Only these keys are accepted by the backend (EDITABLE_SETTINGS in content.service.js)
 const SETTING_KEYS = ['announcement_text', 'whatsapp_number', 'contact_phone', 'support_email', 'cursor_enabled', 'booking_requires_account', 'chat_enabled', 'chat_idle_seconds'];
@@ -11,8 +13,10 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const canManageGateway = user && (user.isAdmin || user.can('settings:gateway'));
   const canEditSettings = user && (user.isAdmin || user.can('settings:content'));
+  const canManageMail = user && (user.isAdmin || user.can('settings:mail'));
+  const canManageTracking = user && (user.isAdmin || user.can('settings:tracking'));
 
-  const [tab, setTab] = useState(canEditSettings ? 'settings' : 'gateway');
+  const [tab, setTab] = useState(canEditSettings ? 'settings' : canManageGateway ? 'gateway' : canManageMail ? 'mail' : 'tracking');
   const [settings, setSettings] = useState({});
   const [fieldErrors, setFieldErrors] = useState({});
   const [gatewayConfig, setGatewayConfig] = useState(null);
@@ -26,6 +30,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (tab === 'gateway' && !canManageGateway) { setTab('settings'); return; }
+    if (tab === 'mail' || tab === 'tracking') return; // these panels load their own data
     loadData();
     return () => { if (abortControllerRef.current) abortControllerRef.current.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -120,7 +125,7 @@ export default function SettingsPage() {
     <div>
       <div className="sp-card">
         <div className="sp-card-header">
-          <h2 className="sp-card-title"><i className="fa fa-sliders" style={{ marginRight: '8px' }}></i> {canManageGateway ? 'Settings & Payment Driver' : 'Site Settings'}</h2>
+          <h2 className="sp-card-title"><i className="fa fa-sliders" style={{ marginRight: '8px' }}></i> {canManageGateway || canManageMail ? 'Settings & Drivers' : 'Site Settings'}</h2>
         </div>
 
         {feedback && <div className="sp-inline-alert success"><i className="fa fa-check-circle"></i> {feedback}</div>}
@@ -137,10 +142,20 @@ export default function SettingsPage() {
           {canManageGateway && (
             <button type="button" className={`sp-tab-btn ${tab === 'gateway' ? 'active' : ''}`} onClick={() => setTab('gateway')}><i className="fa fa-credit-card"></i> Payment Driver (Razorpay)</button>
           )}
+          {canManageMail && (
+            <button type="button" className={`sp-tab-btn ${tab === 'mail' ? 'active' : ''}`} onClick={() => setTab('mail')}><i className="fa fa-envelope"></i> Mail Driver (email codes)</button>
+          )}
+          {canManageTracking && (
+            <button type="button" className={`sp-tab-btn ${tab === 'tracking' ? 'active' : ''}`} onClick={() => setTab('tracking')}><i className="fa fa-line-chart"></i> Tracking &amp; Ads</button>
+          )}
         </div>
-        <HelpBox key={`help-${tab}`} topic={tab === 'gateway' ? 'settings.gateway' : 'settings'} />
+        <HelpBox key={`help-${tab}`} topic={tab === 'gateway' ? 'settings.gateway' : tab === 'mail' ? 'settings.mail' : tab === 'tracking' ? 'settings.tracking' : 'settings'} />
 
-        {loading ? (
+        {tab === 'tracking' ? (
+          canManageTracking && <TrackingPanel />
+        ) : tab === 'mail' ? (
+          canManageMail && <MailDriverPanel />
+        ) : loading ? (
           <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}><i className="fa fa-spinner fa-spin fa-2x"></i></div>
         ) : tab === 'settings' ? (
           <form onSubmit={handleSaveSettings} style={{ maxWidth: '640px', padding: '10px 0' }}>

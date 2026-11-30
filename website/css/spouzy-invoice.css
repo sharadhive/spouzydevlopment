@@ -90,7 +90,7 @@ body.sp-inv-page {
   position: absolute;
   inset: 34% 12% auto;
   height: 200px;
-  background: url('../image/spouzy-logo-bill.webp') center / contain no-repeat;
+  background: url('../image/spouzy-logo-bill.webp?v=20261128') center / contain no-repeat;
   opacity: 0.045;
   z-index: -1;
   pointer-events: none;

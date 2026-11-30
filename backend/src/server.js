@@ -51,6 +51,11 @@ async function startServer() {
       await require('./jobs/esmReminder.job').raiseEsmReminders();
     }, { timezone: 'Asia/Kolkata' });
 
+    // Every night: remove old email verification codes
+    cron.schedule('20 3 * * *', async () => {
+      await require('./services/otp.service').cleanup();
+    }, { timezone: 'Asia/Kolkata' });
+
     // 4. Graceful shutdown
     const shutdown = async (signal) => {
       console.log(`\n[Server] Received ${signal}. Shutting down gracefully...`);

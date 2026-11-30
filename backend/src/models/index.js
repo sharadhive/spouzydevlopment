@@ -485,6 +485,92 @@ const PaymentGatewayConfig = sequelize.define('PaymentGatewayConfig', {
   version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
 }, { tableName: 'payment_gateway_configs' });
 
+// Mail driver (Settings → Mail Driver). The SMTP password is stored encrypted.
+const MailConfig = sequelize.define('MailConfig', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  driver: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'smtp' },
+  provider: { type: DataTypes.STRING(30), allowNull: false, defaultValue: 'custom' },
+  host: { type: DataTypes.STRING(191) },
+  port: { type: DataTypes.INTEGER },
+  security: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'ssl' },
+  username: { type: DataTypes.STRING(191) },
+  encrypted_password: { type: DataTypes.TEXT },
+  from_email: { type: DataTypes.STRING(191) },
+  from_name: { type: DataTypes.STRING(100), allowNull: false, defaultValue: 'SPOUZY' },
+  reply_to: { type: DataTypes.STRING(191) },
+  allow_self_signed: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  otp_signup: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  otp_password: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  otp_login: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  last_test_at: { type: DataTypes.DATE },
+  last_test_ok: { type: DataTypes.BOOLEAN },
+  last_test_message: { type: DataTypes.STRING(500) },
+  version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  updated_by: { type: DataTypes.INTEGER },
+}, { tableName: 'mail_configs' });
+
+// Tracking & Ads driver: Google Analytics 4, Google Ads, Meta Pixel, Microsoft Clarity, Google Tag Manager.
+// Only public IDs are stored (they are visible in the website code anyway), never passwords or tokens.
+const TrackingConfig = sequelize.define('TrackingConfig', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  consent_required: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  ga4_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  ga4_id: { type: DataTypes.STRING(30) },
+  gads_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  gads_id: { type: DataTypes.STRING(30) },
+  gads_labels: { type: DataTypes.TEXT }, // JSON: { booking, payment, lead, signup, whatsapp, call }
+  meta_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  meta_pixel_id: { type: DataTypes.STRING(30) },
+  clarity_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  clarity_id: { type: DataTypes.STRING(30) },
+  clarity_skip_pages: { type: DataTypes.TEXT }, // private pages, one per line: Clarity never records them
+  ads_on_private: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true }, // Meta Pixel / Google Ads may run on private pages
+  gtm_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  gtm_id: { type: DataTypes.STRING(30) },
+  version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  updated_by: { type: DataTypes.INTEGER },
+}, { tableName: 'tracking_configs' });
+
+// Where a booking, enquiry, customer account or order came from (ad campaign, search, social, direct).
+// Kept only in our own database; nothing personal is sent to the ad platforms.
+const LeadSource = sequelize.define('LeadSource', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  entity_type: { type: DataTypes.STRING(20), allowNull: false }, // appointment, enquiry, customer, order
+  entity_id: { type: DataTypes.INTEGER, allowNull: false },
+  channel: { type: DataTypes.STRING(40), allowNull: false, defaultValue: 'Direct' },
+  source: { type: DataTypes.STRING(100) },
+  medium: { type: DataTypes.STRING(100) },
+  campaign: { type: DataTypes.STRING(150) },
+  term: { type: DataTypes.STRING(150) },
+  content: { type: DataTypes.STRING(150) },
+  click_type: { type: DataTypes.STRING(10) }, // gclid, gbraid, wbraid, fbclid, msclkid
+  click_id: { type: DataTypes.STRING(255) },
+  referrer_host: { type: DataTypes.STRING(150) },
+  landing_page: { type: DataTypes.STRING(255) },
+  touched_at: { type: DataTypes.DATE },
+  first_channel: { type: DataTypes.STRING(40) },
+  first_campaign: { type: DataTypes.STRING(150) },
+  first_seen_at: { type: DataTypes.DATE },
+}, { tableName: 'lead_sources', indexes: [{ fields: ['entity_type', 'entity_id'] }, { fields: ['channel'] }, { fields: ['created_at'] }] });
+
+// One-time email codes (sign-up, password change, forgotten password). Only a hash of the code is kept.
+const EmailOtp = sequelize.define('EmailOtp', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  uuid: { type: DataTypes.STRING(36), allowNull: false, unique: true },
+  purpose: { type: DataTypes.STRING(30), allowNull: false },
+  email: { type: DataTypes.STRING(191), allowNull: false },
+  user_id: { type: DataTypes.INTEGER },
+  code_hash: { type: DataTypes.STRING(128), allowNull: false },
+  payload: { type: DataTypes.TEXT },
+  attempts: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  sends: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
+  last_sent_at: { type: DataTypes.DATE, allowNull: false },
+  expires_at: { type: DataTypes.DATE, allowNull: false },
+  used_at: { type: DataTypes.DATE },
+  ip_address: { type: DataTypes.STRING(45) },
+}, { tableName: 'email_otps', indexes: [{ fields: ['email', 'purpose'] }, { fields: ['expires_at'] }] });
+
 // ============================================================================
 // 12a. CUSTOMER PACKAGES, CART & PACKAGE ORDERS
 // ============================================================================
@@ -835,6 +921,10 @@ module.exports = {
   CareerOpening,
   CareerApplication,
   PaymentGatewayConfig,
+  MailConfig,
+  EmailOtp,
+  TrackingConfig,
+  LeadSource,
   PaymentOrder,
   PaymentTransaction,
   Package,

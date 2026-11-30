@@ -368,7 +368,7 @@ function instructions(kind) {
     ['• Press Alt + Enter inside a cell for a new line. Leave an empty line between two paragraphs.', 'body'],
     ['• Start a line with "- " for a bullet point, or "1. " for a numbered list.', 'body'],
     ['• **two stars** around words make them bold.', 'body'],
-    ['• Links: [Confidentiality Pledge](confidentiality.htm) or a full web address like https://spouzy.com', 'body'],
+    ['• Links: [Privacy Policy](privacy-policy.htm) or a full web address like https://spouzy.com', 'body'],
     ['', 'body'],
     ['Uploading', 'strong'],
     ['• "Add new and update matching" (normal): new questions are added; a question with the same ID, or exactly the same question text, is updated. Nothing else is removed.', 'body'],
@@ -394,7 +394,7 @@ function templateXlsx() {
   // so the file can be uploaded even if they are left in by mistake.
   const samples = [
     ['', 'EXAMPLE (delete this row)', 'EXAMPLE: What happens in the first pre-marriage counselling session?',
-      'Your counsellor meets you both, listens to what you want from the sessions and explains how they work.\n\nIn the first session you will:\n- talk about your expectations from marriage\n- agree on goals for the next sessions\n- ask any questions you have\n\nEverything you share stays private under our [Confidentiality Pledge](confidentiality.htm).',
+      'Your counsellor meets you both, listens to what you want from the sessions and explains how they work.\n\nIn the first session you will:\n- talk about your expectations from marriage\n- agree on goals for the next sessions\n- ask any questions you have\n\nEverything you share stays private under our [Privacy Policy](privacy-policy.htm#confidentiality).',
       1, 'Yes', 'Yes', ...yes(['pre-marriage', 'relationships'])],
     ['', 'EXAMPLE (delete this row)', 'EXAMPLE: Is my visit to the intimate health clinic kept private?',
       'Yes. **Your records are never shared** without your written permission. You can also book a [video consultation](book-appoinment.htm) from home.',

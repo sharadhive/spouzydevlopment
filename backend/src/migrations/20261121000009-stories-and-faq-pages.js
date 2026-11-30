@@ -30,7 +30,7 @@ const SEED_FAQS = [
   {
     category: 'Privacy & Confidentiality',
     question: 'Is our session strictly confidential?',
-    answer_html: '<p>Yes, absolutely. All sessions adhere to strict clinical confidentiality and legal privilege under our <a href="confidentiality.htm">Confidentiality Pledge</a> and <a href="privacy-policy.htm">Privacy Policy</a>. We do not share records with any third parties, and anonymous consultation options are readily available.</p>',
+    answer_html: '<p>Yes, absolutely. All sessions adhere to strict clinical confidentiality and legal privilege under our <a href="privacy-policy.htm#confidentiality">Privacy Policy</a>. We do not share records with any third parties, and anonymous consultation options are readily available.</p>',
     show_on_home: true
   },
   {

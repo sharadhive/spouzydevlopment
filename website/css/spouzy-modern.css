@@ -9886,3 +9886,8 @@ body.sp-blog-reading .guide-page.sp-blog-page { padding-left: max(6%, calc((100%
 @media print {
   .sp-protect { display: none !important; }
 }
+
+/* Email code (6 digits) in the login / sign-up popup */
+.sp-code-input { text-align: center; font-size: 24px !important; font-weight: 700; letter-spacing: 0.45em; padding-left: 0.45em !important; font-variant-numeric: tabular-nums; }
+.sp-code-input::placeholder { letter-spacing: 0.45em; color: rgba(72, 30, 40, 0.25); }
+.sp-gate-sub strong { color: var(--sp-wine); word-break: break-all; }

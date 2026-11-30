@@ -6,6 +6,7 @@ import StatusBadge from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import { BlockedTimePanel, PractitionersPanel, ServicesPanel } from '../components/SchedulingPanels';
 import HelpBox from '../components/HelpBox';
+import SourceBadge from '../components/SourceBadge';
 import {
   APPOINTMENT_STATUSES, APPOINTMENT_ACTIONS, PAYMENT_STATUSES,
   statusLabel, formatDateIST, formatDateTimeIST, formatInrFromMinor, todayIST
@@ -222,7 +223,7 @@ export default function AppointmentsPage() {
                     <tr><td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#999' }}>{pageError ? 'Unable to load records.' : 'No appointments for the selected filters.'}</td></tr>
                   ) : appointments.map((apt) => (
                     <tr key={apt.id}>
-                      <td><strong style={{ color: 'var(--sp-copper)' }}>{apt.reference_no}</strong></td>
+                      <td><strong style={{ color: 'var(--sp-copper)' }}>{apt.reference_no}</strong><SourceBadge source={apt.ad_source} /></td>
                       <td>
                         <div><strong>{formatDateIST(apt.appointment_date)}</strong></div>
                         <small style={{ color: '#666' }}>{apt.start_time?.slice(0, 5)}–{apt.end_time?.slice(0, 5)} · {apt.duration_minutes} min</small>

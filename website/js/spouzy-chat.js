@@ -220,8 +220,11 @@
     el.input.setAttribute('autocomplete', pw ? (flow.kind === 'signup' ? 'new-password' : 'current-password') : 'off');
     el.eye.hidden = !pw;
     el.eye.textContent = 'Show';
+    el.input.setAttribute('inputmode', kind === 'code' ? 'numeric' : (kind === 'tel' ? 'tel' : (kind === 'email' ? 'email' : 'text')));
+    if (kind === 'code') el.input.setAttribute('autocomplete', 'one-time-code');
     const placeholders = {
-      password: 'Type your password', email: 'you@example.com', tel: '+91 98765 43210', name: 'Your full name', identifier: 'Email or mobile number'
+      password: 'Type your password', email: 'you@example.com', tel: '+91 98765 43210', name: 'Your full name', identifier: 'Email or mobile number',
+      code: '6-digit code from the email'
     };
     el.input.placeholder = placeholders[kind] || 'Type your question…';
   }
@@ -321,12 +324,36 @@
     return false;
   }
 
+  // Email-code options switched on by the admin (Mail Driver); loaded once when the chat starts
+  let codeStatus = {};
+  function loadCodeStatus() {
+    api('GET', '/auth/customer/email-codes').then(r => { if (r.ok && r.data) codeStatus = r.data; }).catch(() => {});
+  }
+  const LOGIN_CODE_CHIP = 'Email me a login code';
+  function pwChips(...more) {
+    return ['Forgot password', ...(codeStatus.login_code ? [LOGIN_CODE_CHIP] : []), ...more, 'Cancel'];
+  }
+
+  async function startCodeLogin(identifier) {
+    typing(true);
+    const r = await api('POST', '/auth/customer/login/code', { identifier });
+    typing(false);
+    if (r.ok) {
+      flow = { kind: 'login_code', identifier, challenge: r.data };
+      state.mode = 'login_code';
+      setInputMode('code');
+      return bot(`We have sent a 6-digit login code to ${r.data.masked_email}. Please type the code here.`, [], ['Send a new code', 'Cancel']);
+    }
+    if (r.status === 404) return bot((r.message || 'We could not find this account.') + ' Please check it, or create a new account.', [], ['Create account instead', 'Cancel']);
+    return bot((r.message || 'Could not send a login code right now.') + ' Please enter your password instead.', [], pwChips());
+  }
+
   function startLogin(identifier) {
     flow = { kind: 'login', identifier: identifier || '' };
     if (identifier) {
       state.mode = 'login_pw';
       setInputMode('password');
-      bot('Please enter your password.', [], ['Forgot password', 'Cancel']);
+      bot('Please enter your password.', [], pwChips());
     } else {
       state.mode = 'login_id';
       setInputMode('identifier');
@@ -377,13 +404,25 @@
         flow.identifier = text;
         state.mode = 'login_pw';
         setInputMode('password');
-        return bot('Thanks. Now please enter your password.', [], ['Forgot password', 'Cancel']);
+        return bot('Thanks. Now please enter your password.', [], pwChips());
       }
       case 'login_pw': {
         if (lower === 'forgot password') {
+          // with email codes switched on, the password can be reset right here
+          typing(true);
+          const fr = await api('POST', '/auth/customer/password/forgot', { identifier: flow.identifier });
+          typing(false);
+          if (fr.ok) {
+            flow = { kind: 'reset', identifier: flow.identifier, challenge: fr.data };
+            state.mode = 'login_reset_code';
+            setInputMode('code');
+            return bot(`We have sent a 6-digit code to ${fr.data.masked_email}. Please type the code here.`, [], ['Send a new code', 'Cancel']);
+          }
+          if (fr.status === 404) return bot((fr.message || 'We could not find this account.') + ' Please check it, or create a new account.', [], ['Create account instead', 'Cancel']);
           return bot('No problem — message our team on WhatsApp and we will reset your password.',
             [{ label: 'WhatsApp us', url: waUrl('Hello SPOUZY, please help me reset my account password. My email/mobile: ' + (flow.identifier || '')) }], ['Try again', 'Cancel']);
         }
+        if (lower === LOGIN_CODE_CHIP.toLowerCase()) return startCodeLogin(flow.identifier);
         if (lower === 'try again') return bot('Please enter your password.');
         if (!text) return bot('Please enter your password.');
         typing(true);
@@ -393,7 +432,7 @@
           const name = r.raw.user && (r.raw.user.first_name || r.raw.user.name);
           return afterAuth(`Welcome back${name ? ', ' + name : ''}! You are logged in.`);
         }
-        return bot((r.message || 'Those details did not match.') + ' Please try your password again.', [], ['Forgot password', 'Create account instead', 'Cancel']);
+        return bot((r.message || 'Those details did not match.') + ' Please try your password again.', [], pwChips('Create account instead'));
       }
       case 'signup_name': {
         if (text.length < 2) return bot('Please type your full name.');
@@ -412,7 +451,7 @@
           flow = { kind: 'login', identifier: text };
           state.mode = 'login_pw';
           setInputMode('password');
-          return bot('You already have an account with this email. Please enter your password to log in.', [], ['Forgot password', 'Cancel']);
+          return bot('You already have an account with this email. Please enter your password to log in.', [], pwChips());
         }
         flow.email = text;
         state.mode = 'signup_phone';
@@ -429,7 +468,7 @@
           flow = { kind: 'login', identifier: text };
           state.mode = 'login_pw';
           setInputMode('password');
-          return bot(`This mobile number already has an account (${r.data.masked_email}). Please enter your password to log in.`, [], ['Forgot password', 'Cancel']);
+          return bot(`This mobile number already has an account (${r.data.masked_email}). Please enter your password to log in.`, [], pwChips());
         }
         flow.phone = text;
         state.mode = 'signup_pw';
@@ -455,6 +494,13 @@
         typing(true);
         const r = await api('POST', '/auth/customer/register', { name: flow.name, email: flow.email, phone: flow.phone, password: flow.password, consent: true, source: 'Chat' });
         typing(false);
+        if (r.ok && r.raw && r.raw.otp_required) {
+          flow.challenge = r.data;
+          flow.password = ''; // not needed any more
+          state.mode = 'signup_code';
+          setInputMode('code');
+          return bot(`Almost done! We have sent a 6-digit code to ${r.data.masked_email}. Please type the code here to verify your email.`, [], ['Send a new code', 'Cancel']);
+        }
         if (r.ok) {
           const first = String(flow.name || '').split(' ')[0];
           return afterAuth(`Your account is ready, ${first}! You are now logged in. You can see your bookings and orders in My Account.`);
@@ -464,11 +510,83 @@
           flow = { kind: 'login', identifier: flow.email };
           state.mode = 'login_pw';
           setInputMode('password');
-          return bot((r.message || 'You already have an account.') + ' Please enter your password to log in.', [], ['Forgot password', 'Cancel']);
+          return bot((r.message || 'You already have an account.') + ' Please enter your password to log in.', [], pwChips());
         }
         flow = {};
         state.mode = 'guest';
         return bot((r.message || 'Could not create the account.') + (errs ? ' ' + errs : '') + ' Please try again.', [], ['Create account', 'Log in']);
+      }
+      case 'login_code': {
+        const ch = flow.challenge || {};
+        if (lower === 'send a new code') {
+          typing(true);
+          const rs = await api('POST', '/auth/customer/code/resend', { challenge_id: ch.challenge_id });
+          typing(false);
+          if (rs.ok) { flow.challenge = { ...ch, ...rs.data }; return bot(`A new code has been sent to ${rs.data.masked_email}. Only the newest code works.`, [], ['Cancel']); }
+          return bot(rs.message || 'Could not send a new code. Please try again in a moment.', [], ['Send a new code', 'Cancel']);
+        }
+        const code = text.replace(/\D/g, '');
+        if (code.length !== 6) return bot('Please type the 6-digit code from the email.', [], ['Send a new code', 'Cancel']);
+        typing(true);
+        const r = await api('POST', '/auth/customer/login/code/verify', { challenge_id: ch.challenge_id, code, source: 'Chat' });
+        typing(false);
+        if (r.ok) {
+          const name = r.raw.user && (r.raw.user.first_name || r.raw.user.name);
+          return afterAuth(`Welcome back${name ? ', ' + name : ''}! You are logged in.`);
+        }
+        return bot(r.message || 'That code did not work. Please try again.', [], ['Send a new code', 'Cancel']);
+      }
+      case 'signup_code':
+      case 'login_reset_code': {
+        const ch = flow.challenge || {};
+        if (lower === 'send a new code') {
+          typing(true);
+          const rs = await api('POST', '/auth/customer/code/resend', { challenge_id: ch.challenge_id });
+          typing(false);
+          if (rs.ok) { flow.challenge = { ...ch, ...rs.data }; return bot(`A new code has been sent to ${rs.data.masked_email}. Only the newest code works.`, [], ['Cancel']); }
+          return bot(rs.message || 'Could not send a new code. Please try again in a moment.', [], ['Send a new code', 'Cancel']);
+        }
+        const code = text.replace(/\D/g, '');
+        if (code.length !== 6) return bot('Please type the 6-digit code from the email.', [], ['Send a new code', 'Cancel']);
+        if (state.mode === 'login_reset_code') {
+          flow.code = code;
+          state.mode = 'login_reset_pw';
+          setInputMode('password');
+          return bot('Thanks. Want a new password? Type it now (at least 8 characters, with an upper-case letter, a lower-case letter and a number). Or tap "Just log me in" to keep your current password.', [], ['Just log me in', 'Cancel']);
+        }
+        typing(true);
+        const r = await api('POST', '/auth/customer/register/verify', { challenge_id: ch.challenge_id, code });
+        typing(false);
+        if (r.ok) {
+          const first = String(flow.name || '').split(' ')[0];
+          return afterAuth(`Your email is verified and your account is ready, ${first}! You are now logged in. You can see your bookings and orders in My Account.`);
+        }
+        if (r.status === 409) {
+          flow = { kind: 'login', identifier: flow.email };
+          state.mode = 'login_pw';
+          setInputMode('password');
+          return bot((r.message || 'You already have an account.') + ' Please enter your password to log in.', [], pwChips());
+        }
+        return bot(r.message || 'That code did not work. Please try again.', [], ['Send a new code', 'Cancel']);
+      }
+      case 'login_reset_pw': {
+        const skip = lower === 'just log me in';
+        if (!skip && !(text.length >= 8 && /[A-Z]/.test(text) && /[a-z]/.test(text) && /\d/.test(text))) {
+          return bot('That password is too weak. Use at least 8 characters with an upper-case letter, a lower-case letter and a number. Or tap "Just log me in".', [], ['Just log me in', 'Cancel']);
+        }
+        typing(true);
+        const r = await api('POST', '/auth/customer/password/reset', { challenge_id: (flow.challenge || {}).challenge_id, code: flow.code, newPassword: skip ? undefined : text });
+        typing(false);
+        if (r.ok) {
+          const name = r.raw.user && (r.raw.user.first_name || r.raw.user.name);
+          return afterAuth(skip ? `You are logged in${name ? ', ' + name : ''}. Your password was not changed.` : `Your new password is saved${name ? ', ' + name : ''}. You are logged in.`);
+        }
+        if (r.errors && r.errors.code) {
+          state.mode = 'login_reset_code';
+          setInputMode('code');
+          return bot((r.message || 'That code did not work.') + ' Please type the code again.', [], ['Send a new code', 'Cancel']);
+        }
+        return bot(r.message || 'Could not save the new password. Please try again.', [], ['Cancel']);
       }
       default:
         return null;
@@ -482,9 +600,9 @@
     const text = String(raw || '').trim();
     if (!text || busy) return;
     el.input.value = '';
-    const masked = state.mode === 'login_pw' || state.mode === 'signup_pw';
-    if (!(masked && ['Forgot password', 'Cancel', 'Try again'].includes(text))) {
-      push({ from: 'user', text: masked && !['Forgot password', 'Cancel', 'Try again', 'Create account instead'].includes(text) ? '••••••••' : text });
+    const masked = state.mode === 'login_pw' || state.mode === 'signup_pw' || state.mode === 'login_reset_pw';
+    if (!(masked && ['Forgot password', 'Cancel', 'Try again', 'Just log me in', LOGIN_CODE_CHIP].includes(text))) {
+      push({ from: 'user', text: masked && !['Forgot password', 'Cancel', 'Try again', 'Create account instead', 'Just log me in', LOGIN_CODE_CHIP].includes(text) ? '••••••••' : text });
     } else {
       push({ from: 'user', text });
     }
@@ -538,6 +656,7 @@
   // ---------------------------------------------------------------------------
   async function init() {
     load();
+    loadCodeStatus();
     try {
       const r = await fetch(API + '/content/settings', { credentials: 'same-origin' }).then(x => x.json());
       const s = (r && r.data) || {};

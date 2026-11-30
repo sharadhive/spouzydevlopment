@@ -279,7 +279,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Visitor questions & stories (faq.htm, testimonials-policy.htm)
+  // Visitor questions & stories (faq.htm, homepage stories, account)
   // ---------------------------------------------------------------------------
   function askQuestion(payload) {
     return call('POST', '/content/faqs/ask', payload);

@@ -5,7 +5,27 @@ import Modal from '../components/Modal';
 import { formatDateTimeIST } from '../constants/statuses';
 import HelpBox from '../components/HelpBox';
 
-const EMPTY_USER = { name: '', email: '', phone: '', password: '', role_id: '' };
+const EMPTY_USER = { name: '', email: '', phone: '', password: '', role_id: '', send_login_email: false };
+
+/** A strong password that is easy to read out (no 0/O, 1/l/I) */
+function generatePassword() {
+  const lower = 'abcdefghjkmnpqrstuvwxyz';
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const digits = '23456789';
+  const all = lower + upper + digits;
+  const pick = (set) => {
+    const a = new Uint32Array(1);
+    window.crypto.getRandomValues(a);
+    return set[a[0] % set.length];
+  };
+  let out = pick(upper) + pick(lower) + pick(digits);
+  while (out.length < 12) out += pick(all);
+  return out.split('').sort(() => (window.crypto.getRandomValues(new Uint8Array(1))[0] % 3) - 1).join('');
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+}
 
 function fullName(u) {
   return u.name || `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email;
@@ -35,12 +55,16 @@ export default function UsersAuditPage() {
   const [newUser, setNewUser] = useState(EMPTY_USER);
   const [editUser, setEditUser] = useState(null);
   const [editRole, setEditRole] = useState(null);
+  const [credentials, setCredentials] = useState(null); // { email, password, mail } shown once after saving
+  const [mailOn, setMailOn] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const abortControllerRef = useRef(null);
   const staffRoles = roles.filter(r => r.slug !== 'customer');
 
   useEffect(() => {
     loadRoles();
+    api.get('/admin/mail-config').then(r => setMailOn(!!(r.success && r.data && r.data.enabled))).catch(() => setMailOn(false));
   }, []);
 
   useEffect(() => {
@@ -93,8 +117,10 @@ export default function UsersAuditPage() {
   async function handleCreateUser(e) {
     e.preventDefault();
     try {
-      await api.post('/admin/users', newUser);
-      showMessage('Staff user created. They will be asked to change the temporary password after signing in.');
+      const res = await api.post('/admin/users', newUser);
+      showMessage('Staff user created.');
+      setCredentials({ email: newUser.email.trim().toLowerCase(), password: newUser.password, mail: res.login_email || null, isNew: true });
+      setCopied(false);
       setCreateOpen(false);
       setNewUser(EMPTY_USER);
       loadData();
@@ -106,10 +132,14 @@ export default function UsersAuditPage() {
   async function handleEditUser(e) {
     e.preventDefault();
     try {
-      const body = { name: editUser.name, phone: editUser.phone || '', role_id: editUser.role_id, is_active: editUser.is_active };
-      if (editUser.password) body.password = editUser.password;
-      await api.put(`/admin/users/${editUser.id}`, body);
+      const body = { name: editUser.name, email: editUser.email, phone: editUser.phone || '', role_id: editUser.role_id, is_active: editUser.is_active };
+      if (editUser.password) { body.password = editUser.password; body.send_login_email = !!editUser.send_login_email; }
+      const res = await api.put(`/admin/users/${editUser.id}`, body);
       showMessage('Staff account updated');
+      if (editUser.password) {
+        setCredentials({ email: editUser.email.trim().toLowerCase(), password: editUser.password, mail: res.login_email || null, isNew: false });
+        setCopied(false);
+      }
       setEditUser(null);
       loadData();
     } catch (err) {
@@ -147,6 +177,24 @@ export default function UsersAuditPage() {
         </div>
 
         {feedback && <div className="sp-inline-alert success"><i className="fa fa-check-circle"></i> {feedback}</div>}
+        {credentials && (
+          <div className="sp-inline-alert info" style={{ display: 'block' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'flex-start' }}>
+              <strong><i className="fa fa-key"></i> Login details {credentials.isNew ? 'for the new staff member' : '(new password)'}</strong>
+              <button type="button" className="sp-btn sp-btn-secondary sp-btn-sm" onClick={() => setCredentials(null)} aria-label="Close">&times;</button>
+            </div>
+            <div style={{ fontSize: '14px', marginTop: '6px', lineHeight: 1.7 }}>
+              Login page: <code>{`${window.location.origin}/admin`}</code><br />
+              Email: <code>{credentials.email}</code><br />
+              Password: <code style={{ fontSize: '15px' }}>{credentials.password}</code>{' '}
+              <button type="button" className="sp-btn sp-btn-outline sp-btn-sm" onClick={async () => setCopied(await copyText(`Login page: ${window.location.origin}/admin\nEmail: ${credentials.email}\nPassword: ${credentials.password}`))}>
+                <i className={`fa ${copied ? 'fa-check' : 'fa-copy'}`}></i> {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            {credentials.mail && <div style={{ fontSize: '13px', marginTop: '6px', color: credentials.mail.sent ? '#2E7D32' : '#C62828' }}>{credentials.mail.message}</div>}
+            <small style={{ display: 'block', marginTop: '6px', color: '#6B5A5E' }}>This password is shown only now. It is stored locked (hashed), so nobody can read it later; if it is forgotten, set a new one with Edit.</small>
+          </div>
+        )}
         {pageError && (
           <div className="sp-inline-alert error">
             <i className="fa fa-exclamation-circle"></i> {pageError}
@@ -166,18 +214,19 @@ export default function UsersAuditPage() {
         ) : tab === 'users' ? (
           <div className="sp-table-wrapper">
             <table className="sp-table">
-              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last login (IST)</th><th></th></tr></thead>
+              <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th>Last login (IST)</th><th></th></tr></thead>
               <tbody>
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td><strong>{fullName(u)}</strong>{u.id === me?.id && <small style={{ color: '#888' }}> (you)</small>}</td>
                     <td>{u.email}</td>
+                    <td>{u.phone || <span style={{ color: '#aaa' }}>—</span>}</td>
                     <td><span className="sp-badge new">{u.role?.name || u.role?.slug || 'Staff'}</span></td>
                     <td><span className={`sp-badge ${u.is_active ? 'approved' : 'rejected'}`}>{u.is_active ? 'Active' : 'Disabled'}</span></td>
                     <td>{u.last_login_at ? formatDateTimeIST(u.last_login_at) : 'Never'}</td>
                     <td>
                       {u.role?.slug !== 'customer' && (
-                        <button className="sp-btn sp-btn-outline sp-btn-sm" onClick={() => setEditUser({ id: u.id, name: fullName(u), email: u.email, phone: u.phone || '', role_id: u.role?.id || '', is_active: !!u.is_active, password: '' })}>Edit</button>
+                        <button className="sp-btn sp-btn-outline sp-btn-sm" onClick={() => setEditUser({ id: u.id, name: fullName(u), email: u.email, phone: u.phone || '', role_id: u.role?.id || '', is_active: !!u.is_active, password: '', send_login_email: false })}>Edit</button>
                       )}
                     </td>
                   </tr>
@@ -240,9 +289,17 @@ export default function UsersAuditPage() {
               <input type="text" className="sp-input" value={newUser.phone} onChange={(e) => setNewUser({ ...newUser, phone: e.target.value })} />
             </div>
             <div className="sp-form-group">
-              <label className="sp-form-label">Temporary password (min 8 characters)</label>
-              <input type="text" className="sp-input" minLength={8} value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required />
+              <label className="sp-form-label">Password (min 8 characters)</label>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input type="text" className="sp-input" minLength={8} autoComplete="new-password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} required />
+                <button type="button" className="sp-btn sp-btn-outline sp-btn-sm" onClick={() => setNewUser({ ...newUser, password: generatePassword() })}><i className="fa fa-magic"></i> Generate</button>
+              </div>
+              <small style={{ color: '#777' }}>Only you (the administrator) can change it later. The staff member cannot change it.</small>
             </div>
+            <label style={{ fontSize: '13px', display: 'block', marginBottom: '8px', color: mailOn ? undefined : '#999' }}>
+              <input type="checkbox" disabled={!mailOn} checked={!!newUser.send_login_email} onChange={(e) => setNewUser({ ...newUser, send_login_email: e.target.checked })} /> Email the login details (email + password) to this staff member
+              {!mailOn && <small style={{ display: 'block' }}>Switch on Settings &amp; Drivers → Mail Driver to use this.</small>}
+            </label>
             <div className="sp-form-group">
               <label className="sp-form-label">Role</label>
               <select className="sp-select" value={newUser.role_id} onChange={(e) => setNewUser({ ...newUser, role_id: e.target.value })} required>
@@ -266,6 +323,10 @@ export default function UsersAuditPage() {
               <input type="text" className="sp-input" value={editUser.name} onChange={(e) => setEditUser({ ...editUser, name: e.target.value })} required />
             </div>
             <div className="sp-form-group">
+              <label className="sp-form-label">Email (used to log in)</label>
+              <input type="email" className="sp-input" value={editUser.email} onChange={(e) => setEditUser({ ...editUser, email: e.target.value })} required />
+            </div>
+            <div className="sp-form-group">
               <label className="sp-form-label">Phone</label>
               <input type="text" className="sp-input" value={editUser.phone} onChange={(e) => setEditUser({ ...editUser, phone: e.target.value })} />
             </div>
@@ -276,10 +337,19 @@ export default function UsersAuditPage() {
               </select>
             </div>
             <div className="sp-form-group">
-              <label className="sp-form-label">Reset password (leave empty to keep)</label>
-              <input type="text" className="sp-input" minLength={8} value={editUser.password} onChange={(e) => setEditUser({ ...editUser, password: e.target.value })} />
-              <small style={{ color: '#777' }}>Resetting signs the user out everywhere and asks them to choose a new password.</small>
+              <label className="sp-form-label">New password (leave empty to keep)</label>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <input type="text" className="sp-input" minLength={8} autoComplete="new-password" value={editUser.password} onChange={(e) => setEditUser({ ...editUser, password: e.target.value })} />
+                <button type="button" className="sp-btn sp-btn-outline sp-btn-sm" onClick={() => setEditUser({ ...editUser, password: generatePassword() })}><i className="fa fa-magic"></i> Generate</button>
+              </div>
+              <small style={{ color: '#777' }}>{editUser.id === me?.id ? 'Your other devices are signed out; this one stays signed in.' : 'Signs this person out everywhere. They log in with this password; they cannot change it themselves.'}</small>
             </div>
+            {editUser.password && editUser.id !== me?.id && (
+              <label style={{ fontSize: '13px', display: 'block', marginBottom: '8px', color: mailOn ? undefined : '#999' }}>
+                <input type="checkbox" disabled={!mailOn} checked={!!editUser.send_login_email} onChange={(e) => setEditUser({ ...editUser, send_login_email: e.target.checked })} /> Email the new login details to {editUser.email || 'this staff member'}
+                {!mailOn && <small style={{ display: 'block' }}>Switch on Settings &amp; Drivers → Mail Driver to use this.</small>}
+              </label>
+            )}
             <label style={{ fontSize: '13px' }}>
               <input type="checkbox" checked={editUser.is_active} disabled={editUser.id === me?.id} onChange={(e) => setEditUser({ ...editUser, is_active: e.target.checked })} /> Account active
             </label>

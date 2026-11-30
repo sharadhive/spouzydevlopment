@@ -70,7 +70,7 @@ const ALL_PERMISSIONS = [
   'blogs:view', 'blogs:edit', 'blogs:delete',
   'moderation:view', 'moderation:edit',
   'media:view', 'media:edit',
-  'settings:content', 'settings:gateway',
+  'settings:content', 'settings:gateway', 'settings:mail', 'settings:tracking',
   'packages:view', 'packages:edit', 'orders:view', 'orders:edit',
   'offers:view', 'offers:edit',
   // Student / ex-servicemen ID proofs: only administrators for now (add to a role later if the team grows)

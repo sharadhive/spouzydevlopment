@@ -65,6 +65,7 @@ router.delete('/cart/:packageId', handle(async req => {
 router.post('/checkout', handle(async req => {
   const result = await shopService.checkout(req.user.id, req.body || {});
   const o = result.order;
+  if (o && o.id) await require('../services/tracking.service').recordSource('order', o.id, req);
   await activityService.record(req.user.id, 'checkout', {
     req,
     label: `${o.order_no} · ${o.items.map(i => i.name).join(', ')}`,

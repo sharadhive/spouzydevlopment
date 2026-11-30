@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import Modal from '../Modal';
 import { formatDateTimeIST } from '../../constants/statuses';
 import { errorText, ImageField, Toggle, FormActions, Thumb } from './common';
+import PageLinkField from '../PageLinkField';
+import { linkLabel } from '../../constants/websitePages';
 
 function useList(url, pickRows = (d) => d) {
   const [rows, setRows] = useState([]);
@@ -263,7 +265,7 @@ export function BannersPanel({ onMessage, registerAdd }) {
                   <small style={{ color: '#985942' }}>{b.tag_eyebrow}{b.category_sub ? ` · ${b.category_sub}` : ''}</small>
                   <div><strong>{b.headline}</strong> <em style={{ color: '#7A2E45' }}>{b.headline_emphasis}</em></div>
                 </td>
-                <td><small>{b.cta_label}<br /><span style={{ color: '#888' }}>{b.cta_url}</span></small></td>
+                <td><small>{b.cta_label}<br /><span style={{ color: '#888' }}>{linkLabel(b.cta_url)}</span></small></td>
                 <td>
                   <span className={`sp-badge ${b.is_active && b.status === 'published' ? 'published' : 'closed'}`}>{b.is_active && b.status === 'published' ? 'Live' : (b.status === 'published' ? 'Inactive' : b.status)}</span>
                 </td>
@@ -317,7 +319,7 @@ export function BannersPanel({ onMessage, registerAdd }) {
               </div>
               <div className="sp-form-group">
                 <label className="sp-form-label">Main button link</label>
-                <input className="sp-input" value={editing.cta_url || ''} onChange={(e) => setEditing({ ...editing, cta_url: e.target.value })} />
+                <PageLinkField value={editing.cta_url || ''} emptyLabel="No link" onChange={(v) => setEditing({ ...editing, cta_url: v })} />
               </div>
               <div className="sp-form-group">
                 <label className="sp-form-label">Second button text</label>
@@ -325,7 +327,7 @@ export function BannersPanel({ onMessage, registerAdd }) {
               </div>
               <div className="sp-form-group">
                 <label className="sp-form-label">Second button link</label>
-                <input className="sp-input" value={editing.secondary_cta_url || ''} onChange={(e) => setEditing({ ...editing, secondary_cta_url: e.target.value })} />
+                <PageLinkField value={editing.secondary_cta_url || ''} emptyLabel="No second button" onChange={(v) => setEditing({ ...editing, secondary_cta_url: v })} />
               </div>
             </div>
             <ImageField label="Desktop image" spec="bannerDesktop" required value={editing.image_path} onChange={(v) => setEditing({ ...editing, image_path: v })} />

@@ -198,12 +198,40 @@
 
     const forgot = document.getElementById('spForgotLink');
     if (forgot) {
-      forgot.addEventListener('click', e => {
-        e.preventDefault();
+      const askWhatsApp = () => {
         const email = (document.getElementById('spLoginEmail').value || '').trim();
         window.open(waLink('Hello SPOUZY, I need help resetting my account password.' + (email ? ' My registered email is ' + email + '.' : '')), '_blank', 'noopener');
+      };
+      forgot.addEventListener('click', async e => {
+        e.preventDefault();
+        if (!(await emailCodes()).reset_by_email) return askWhatsApp();
+        const res = await forgotDialog((document.getElementById('spLoginEmail').value || '').trim());
+        if (res && res.ok) await afterAuth(false);
+      });
+      // With email codes on, the customer can reset the password without our team (WhatsApp stays as a second option)
+      emailCodes().then(c => {
+        const help = forgot.closest('.sp-auth-help');
+        if (!c.reset_by_email || !help) return;
+        help.innerHTML = 'Forgot your password? <a href="#" data-forgot-email>Reset it with an email code</a> or <a href="#" data-forgot-wa>ask us on WhatsApp</a>.';
+        help.querySelector('[data-forgot-email]').addEventListener('click', e => { e.preventDefault(); forgot.click(); });
+        help.querySelector('[data-forgot-wa]').addEventListener('click', e => { e.preventDefault(); askWhatsApp(); });
       });
     }
+
+    // Log in with an email code instead of the password (only when the admin switched it on)
+    emailCodes().then(c => {
+      if (!c.login_code || form.querySelector('[data-login-code]')) return;
+      const row = document.createElement('p');
+      row.className = 'sp-auth-help sp-login-code-row';
+      row.innerHTML = 'No password at hand? <a href="#" data-login-code>Log in with a code sent to your email</a>';
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn && btn.nextSibling) btn.parentNode.insertBefore(row, btn.nextSibling); else form.appendChild(row);
+      row.querySelector('[data-login-code]').addEventListener('click', async e => {
+        e.preventDefault();
+        const res = await loginCodeDialog((field(form, 'email').value || '').trim());
+        if (res && res.ok) await afterAuth(false);
+      });
+    });
 
     if (storage(s => s.getItem(PENDING_KEY))) {
       notice(noticeEl, 'Log in or create an account to add the package to your cart.', 'info');
@@ -297,9 +325,28 @@
 
       const btn = form.querySelector('button[type="submit"]');
       setBusy(btn, true, 'Creating your account…');
-      const r = await api('POST', '/auth/customer/register', {
+      let r = await api('POST', '/auth/customer/register', {
         name: data.name, email: data.email, phone: data.phone, password: data.password, consent: true
       });
+      if (r.ok && r.raw.otp_required) {
+        // email code first: the account is created when the code is entered
+        const v = await codeDialog({
+          title: 'Verify your email',
+          challenge: r.data,
+          button: 'Verify & create account',
+          submit: code => api('POST', '/auth/customer/register/verify', { challenge_id: r.data.challenge_id, code }),
+          onError: (res, close) => { if (res.status !== 409) return false; close(res); return true; }
+        });
+        if (!v || !v.ok) {
+          setBusy(btn, false);
+          errorEl.innerHTML = v && v.status === 409
+            ? esc(v.message) + ' <a href="register.htm' + (safeNext() ? '?next=' + encodeURIComponent(safeNext()) : '') + '">Log in instead</a>'
+            : 'Your account is not created yet. Press "Create account" again to get a new code.';
+          errorEl.hidden = false;
+          return;
+        }
+        r = v;
+      }
       if (r.ok) {
         if (withId) {
           setBusy(btn, true, 'Uploading your ID proof…');
@@ -690,8 +737,9 @@
     return gateEl;
   }
 
-  function gateRender(title, sub, bodyHtml) {
+  function gateRender(title, sub, bodyHtml, icon) {
     const el = gateShell();
+    el.querySelector('.sp-gate-icon i').className = 'fa ' + (icon || 'fa-lock');
     el.querySelector('#spGateTitle').textContent = title;
     el.querySelector('.sp-gate-sub').innerHTML = sub;
     el.querySelector('.sp-gate-body').innerHTML = bodyHtml;
@@ -777,15 +825,31 @@
         '<button type="button" class="sp-password-toggle" data-toggle-password="spGatePw" aria-label="Show password">Show</button></div></div>' +
         '<p class="sp-form-error" data-gate-error hidden></p>' +
         '<button type="submit" class="sp-cta-primary sp-auth-submit"><span>' + esc(confirmLabel('Log in')) + '</span><span class="arrow">↗</span></button>' +
+        '<p class="sp-auth-help" data-gate-code-row hidden>No password at hand? <a href="#" data-gate-code>Log in with an email code</a></p>' +
         '<p class="sp-auth-help">Forgot your password? <a href="#" data-gate-forgot>Ask us on WhatsApp</a></p>' +
         '<p class="sp-auth-help">New to SPOUZY? <a href="#" data-gate-go="signup">Create a free account</a></p>' +
       '</form>'
     );
     if (opts.identifier && body.querySelector('#spGatePw')) setTimeout(() => body.querySelector('#spGatePw').focus(), 40);
     body.querySelector('[data-gate-go="signup"]').addEventListener('click', e => { e.preventDefault(); gateSignup(); });
-    body.querySelector('[data-gate-forgot]').addEventListener('click', e => {
+    const forgotLink = body.querySelector('[data-gate-forgot]');
+    const codeRow = body.querySelector('[data-gate-code-row]');
+    emailCodes().then(c => {
+      if (c.reset_by_email && forgotLink.isConnected) forgotLink.textContent = 'Reset it with an email code';
+      if (c.login_code && codeRow.isConnected) codeRow.hidden = false;
+    });
+    codeRow.querySelector('[data-gate-code]').addEventListener('click', e => {
       e.preventDefault();
       const id = body.querySelector('#spGateId').value.trim();
+      gateLoginCode({ identifier: id, onDone: () => gateSuccess(), onBack: () => gateLogin({ identifier: id }) });
+    });
+    forgotLink.addEventListener('click', async e => {
+      e.preventDefault();
+      const id = body.querySelector('#spGateId').value.trim();
+      if ((await emailCodes()).reset_by_email) {
+        gateState.prefill = { ...gateState.prefill, email: EMAIL_RE.test(id) ? id : (gateState.prefill || {}).email };
+        return gateForgot({ identifier: id, onDone: () => gateSuccess(), onBack: () => gateLogin({ identifier: id }) });
+      }
       window.open(waLink('Hello SPOUZY, I need help resetting my account password.' + (id ? ' My registered email/mobile is ' + id + '.' : '')), '_blank', 'noopener');
     });
     const form = body.querySelector('[data-gate-form]');
@@ -866,6 +930,24 @@
         }
         return gateError(body, esc(r.message || 'Could not create the account.'));
       }
+      if (r.raw.otp_required) {
+        // email code: the account is created after the code is entered
+        gateState.prefill = { ...gateState.prefill, name: d.name, email: d.email, phone: d.phone };
+        return gateCodeStep({
+          title: 'Verify your email',
+          challenge: r.data,
+          button: confirmLabel('Verify & create account'),
+          submit: code => api('POST', '/auth/customer/register/verify', { challenge_id: r.data.challenge_id, code }),
+          onError: res => {
+            if (res.status !== 409) return false;
+            gateLogin({ identifier: d.email, message: esc(res.message) });
+            return true;
+          },
+          onDone: () => gateSuccess(),
+          backLabel: 'Change my details',
+          onBack: () => gateSignup()
+        });
+      }
       await gateSuccess();
     });
   }
@@ -875,6 +957,259 @@
     if (window.SpouzyTracker) await window.SpouzyTracker.flushPreLogin();
     document.dispatchEvent(new CustomEvent('spouzy:login', { detail: { user } }));
     closeGate(user);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Email codes (6 digits): sign-up, password change, forgotten password.
+  // Only used when the admin has switched on the Mail Driver; otherwise nothing changes.
+  // ---------------------------------------------------------------------------
+  let emailCodesPromise = null;
+  function emailCodes() {
+    if (!emailCodesPromise) {
+      emailCodesPromise = api('GET', '/auth/customer/email-codes').then(r => (r.ok && r.data) || {}).catch(() => ({}));
+    }
+    return emailCodesPromise;
+  }
+
+  /**
+   * The "enter the code" step inside the popup.
+   * opts: { title, sub, challenge, button, extraHtml, autoSubmit, submit(code, form) -> api result | {ok:false,message},
+   *         onError(result) -> true when handled, onDone(result), onBack(), backLabel }
+   */
+  function gateCodeStep(opts) {
+    let ch = opts.challenge || {};
+    const body = gateRender(
+      opts.title || 'Check your email',
+      opts.sub || ('We have sent a 6-digit code to <strong>' + esc(ch.masked_email || 'your email') + '</strong>. It is valid for 10 minutes.'),
+      '<form data-gate-form novalidate>' +
+        '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spGateCode">6-digit code from the email</label>' +
+        '<input class="sp-form-input-modern sp-code-input" type="text" id="spGateCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------">' +
+        '<small class="sp-field-error" data-error-for="code"></small></div>' +
+        (opts.extraHtml || '') +
+        '<p class="sp-form-error" data-gate-error hidden></p>' +
+        '<button type="submit" class="sp-cta-primary sp-auth-submit"><span>' + esc(opts.button || 'Verify') + '</span><span class="arrow">↗</span></button>' +
+        '<p class="sp-auth-help" data-code-resend-row>Did not get it? Check the spam folder, or <span data-code-resend-slot></span></p>' +
+        (opts.onBack ? '<p class="sp-auth-help"><a href="#" data-code-back>' + esc(opts.backLabel || 'Go back') + '</a></p>' : '') +
+      '</form>',
+      'fa-envelope'
+    );
+    const form = body.querySelector('[data-gate-form]');
+    const input = form.querySelector('#spGateCode');
+    const slot = form.querySelector('[data-code-resend-slot]');
+    let resendAt = Date.now() + (ch.resend_in != null ? ch.resend_in : 45) * 1000;
+    let timer = null;
+    function paintResend() {
+      if (!slot.isConnected) { clearInterval(timer); return; }
+      if (ch.resend_in === null) { slot.textContent = 'ask us on WhatsApp.'; clearInterval(timer); return; }
+      const left = Math.ceil((resendAt - Date.now()) / 1000);
+      if (left > 0) {
+        slot.innerHTML = 'send a new code in <strong>' + left + 's</strong>.';
+      } else {
+        clearInterval(timer);
+        slot.innerHTML = '<a href="#" data-code-resend>send a new code</a>.';
+        slot.querySelector('[data-code-resend]').addEventListener('click', async e => {
+          e.preventDefault();
+          slot.textContent = 'sending…';
+          const r = await api('POST', '/auth/customer/code/resend', { challenge_id: ch.challenge_id });
+          if (r.ok) {
+            ch = { ...ch, ...r.data };
+            gateError(body, '');
+            showFieldErrors(form, {});
+            const sub = gateEl.querySelector('.sp-gate-sub');
+            if (sub) sub.innerHTML = 'We have sent a new 6-digit code to <strong>' + esc(ch.masked_email) + '</strong>. Only the newest code works.';
+            input.value = '';
+            input.focus();
+          } else {
+            gateError(body, esc(r.message || 'Could not send a new code.'));
+          }
+          resendAt = Date.now() + (r.ok && ch.resend_in != null ? ch.resend_in : 45) * 1000;
+          timer = setInterval(paintResend, 1000);
+          paintResend();
+        });
+      }
+    }
+    timer = setInterval(paintResend, 1000);
+    paintResend();
+    if (opts.onBack) {
+      form.querySelector('[data-code-back]').addEventListener('click', e => { e.preventDefault(); clearInterval(timer); opts.onBack(); });
+    }
+    let sending = false;
+    input.addEventListener('input', () => {
+      const digits = input.value.replace(/\D/g, '').slice(0, 6);
+      if (input.value !== digits) input.value = digits;
+      showFieldErrors(form, {});
+      if (opts.autoSubmit !== false && !opts.extraHtml && digits.length === 6 && !sending) {
+        if (form.requestSubmit) form.requestSubmit(); else form.querySelector('button[type=submit]').click();
+      }
+    });
+    form.addEventListener('input', e => {
+      const el = e.target && e.target.name && e.target.name !== 'code' ? form.querySelector('[data-error-for="' + e.target.name + '"]') : null;
+      if (el) el.textContent = '';
+    });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (sending) return;
+      gateError(body, '');
+      const code = input.value.replace(/\D/g, '');
+      if (code.length !== 6) { showFieldErrors(form, { code: 'Please enter the 6-digit code from the email.' }); input.focus(); return; }
+      const btn = form.querySelector('button[type=submit]');
+      sending = true;
+      setBusy(btn, true, 'Checking…');
+      const r = await opts.submit(code, form, ch);
+      sending = false;
+      if (r && r.ok) { clearInterval(timer); return opts.onDone(r); }
+      setBusy(btn, false);
+      if (r && r.local) return; // the form showed its own message
+      if (opts.onError && opts.onError(r || {})) { clearInterval(timer); return; }
+      const errs = { ...((r && r.errors) || {}) };
+      if (errs.code) {
+        // one message under the code box (it includes how many tries are left)
+        errs.code = (r && r.message) || errs.code;
+        showFieldErrors(form, errs);
+        input.select();
+        input.focus();
+      } else {
+        showFieldErrors(form, errs);
+        gateError(body, esc((r && r.message) || 'Could not check the code. Please try again.'));
+      }
+    });
+    return body;
+  }
+
+  /** Open the code step on its own (not inside a login popup). Resolves with the result, or null when closed. */
+  function codeDialog(opts) {
+    return new Promise(resolve => {
+      gateState = { prefill: {}, context: 'code' };
+      gateResolve = resolve;
+      gateCodeStep({ ...opts, onDone: res => closeGate(res), onError: res => (opts.onError ? opts.onError(res, closeGate) : false) });
+    });
+  }
+
+  /** Forgotten password with an email code. Inside a popup flow, or on its own with forgotDialog(). */
+  function gateForgot(opts) {
+    opts = opts || {};
+    const body = gateRender(
+      'Forgot your password?',
+      'Enter the email or mobile number of your account. We will email you a 6-digit code: with it you are logged in straight away, and you can set a new password if you want.',
+      '<form data-gate-form novalidate>' +
+        '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spForgotId">Email or mobile number</label>' +
+        '<input class="sp-form-input-modern" type="text" id="spForgotId" name="identifier" autocomplete="username" value="' + esc(opts.identifier || '') + '"></div>' +
+        '<p class="sp-form-error" data-gate-error hidden></p>' +
+        '<button type="submit" class="sp-cta-primary sp-auth-submit"><span>Email me a code</span><span class="arrow">↗</span></button>' +
+        '<p class="sp-auth-help">No access to this email? <a href="#" data-forgot-wa>Ask us on WhatsApp</a></p>' +
+        (opts.onBack ? '<p class="sp-auth-help"><a href="#" data-forgot-back>Back to log in</a></p>' : '') +
+      '</form>',
+      'fa-key'
+    );
+    const form = body.querySelector('[data-gate-form]');
+    body.querySelector('[data-forgot-wa]').addEventListener('click', e => {
+      e.preventDefault();
+      const id = field(form, 'identifier').value.trim();
+      window.open(waLink('Hello SPOUZY, I need help resetting my account password.' + (id ? ' My registered email/mobile is ' + id + '.' : '')), '_blank', 'noopener');
+    });
+    if (opts.onBack) body.querySelector('[data-forgot-back]').addEventListener('click', e => { e.preventDefault(); opts.onBack(); });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const identifier = field(form, 'identifier').value.trim();
+      if (!identifier) return gateError(body, 'Please enter your email or mobile number.');
+      const btn = form.querySelector('button[type=submit]');
+      setBusy(btn, true, 'Sending the code…');
+      const r = await api('POST', '/auth/customer/password/forgot', { identifier });
+      setBusy(btn, false);
+      if (!r.ok) {
+        if (r.raw && r.raw.code === 'EMAIL_OFF') {
+          return gateError(body, esc(r.message) + ' <a href="' + waLink('Hello SPOUZY, I need help resetting my account password. My registered email/mobile is ' + identifier + '.') + '" target="_blank" rel="noopener">Open WhatsApp</a>');
+        }
+        return gateError(body, esc(r.message || 'Could not send the code. Please try again.'));
+      }
+      gateCodeStep({
+        title: 'Enter the code from your email',
+        challenge: r.data,
+        button: 'Verify & log in',
+        extraHtml:
+          '<p class="sp-auth-help sp-reset-optional" style="text-align:left;margin:2px 0 12px;">Want a new password? Type it below. Or leave both boxes empty to just log in with the code; your password stays the same.</p>' +
+          '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spResetPw">New password <small>(optional)</small></label>' +
+          '<div class="sp-password-row"><input class="sp-form-input-modern" type="password" id="spResetPw" name="newPassword" autocomplete="new-password">' +
+          '<button type="button" class="sp-password-toggle" data-toggle-password="spResetPw" aria-label="Show password">Show</button></div>' +
+          '<small class="sp-field-hint">At least 8 characters, with an upper-case letter, a lower-case letter and a number.</small><small class="sp-field-error" data-error-for="newPassword"></small></div>' +
+          '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spResetPw2">Repeat new password</label>' +
+          '<input class="sp-form-input-modern" type="password" id="spResetPw2" name="repeat" autocomplete="new-password"><small class="sp-field-error" data-error-for="repeat"></small></div>',
+        submit: async (code, f, ch) => {
+          const pw = field(f, 'newPassword').value;
+          const repeat = field(f, 'repeat').value;
+          const errors = {};
+          if (pw || repeat) {
+            if (!(pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /\d/.test(pw))) errors.newPassword = 'Use at least 8 characters with upper-case, lower-case and a number.';
+            if (pw !== repeat) errors.repeat = 'The two passwords do not match.';
+          }
+          if (Object.keys(errors).length) { showFieldErrors(f, errors); return { ok: false, local: true }; }
+          return api('POST', '/auth/customer/password/reset', { challenge_id: ch.challenge_id, code, newPassword: pw || undefined });
+        },
+        onDone: res => opts.onDone(res),
+        backLabel: 'Use a different email',
+        onBack: () => gateForgot(opts)
+      });
+    });
+    return body;
+  }
+
+  function forgotDialog(identifier) {
+    return new Promise(resolve => {
+      gateState = { prefill: {}, context: 'forgot' };
+      gateResolve = resolve;
+      gateForgot({ identifier, onDone: res => closeGate(res) });
+    });
+  }
+
+  /** Log in with a code sent to the account email (instead of the password) */
+  function gateLoginCode(opts) {
+    opts = opts || {};
+    const body = gateRender(
+      'Log in with an email code',
+      'Enter the email or mobile number of your account. We will email you a 6-digit code to log in, no password needed.',
+      '<form data-gate-form novalidate>' +
+        '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spCodeLoginId">Email or mobile number</label>' +
+        '<input class="sp-form-input-modern" type="text" id="spCodeLoginId" name="identifier" autocomplete="username" value="' + esc(opts.identifier || '') + '"></div>' +
+        '<p class="sp-form-error" data-gate-error hidden></p>' +
+        '<button type="submit" class="sp-cta-primary sp-auth-submit"><span>Email me a login code</span><span class="arrow">↗</span></button>' +
+        (opts.onBack ? '<p class="sp-auth-help"><a href="#" data-code-login-back>Log in with my password instead</a></p>' : '') +
+      '</form>',
+      'fa-envelope'
+    );
+    const form = body.querySelector('[data-gate-form]');
+    if (opts.onBack) body.querySelector('[data-code-login-back]').addEventListener('click', e => { e.preventDefault(); opts.onBack(); });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const identifier = field(form, 'identifier').value.trim();
+      if (!identifier) return gateError(body, 'Please enter your email or mobile number.');
+      const btn = form.querySelector('button[type=submit]');
+      setBusy(btn, true, 'Sending the code…');
+      const r = await api('POST', '/auth/customer/login/code', { identifier });
+      setBusy(btn, false);
+      if (!r.ok) {
+        if (r.status === 404) return gateError(body, esc(r.message) + ' <a href="create-account.htm">Create a free account</a>');
+        return gateError(body, esc(r.message || 'Could not send the code. Please try again.'));
+      }
+      const source = gateState.context === 'booking' ? 'Booking page' : (gateState.context === 'login-code' ? 'Login page' : 'Login popup');
+      gateCodeStep({
+        title: 'Enter your login code',
+        challenge: r.data,
+        button: confirmLabel('Log in'),
+        submit: code => api('POST', '/auth/customer/login/code/verify', { challenge_id: r.data.challenge_id, code, source }),
+        onDone: res => opts.onDone(res),
+        backLabel: 'Use a different email',
+        onBack: () => gateLoginCode({ ...opts, identifier })
+      });
+    });
+    return body;
+  }
+
+  function loginCodeDialog(identifier) {
+    return new Promise(resolve => {
+      gateState = { prefill: {}, context: 'login-code' };
+      gateResolve = resolve;
+      gateLoginCode({ identifier, onDone: res => closeGate(res) });
+    });
   }
 
   /**
@@ -1051,7 +1386,7 @@
           '<button type="submit" class="sp-auth-secondary">Save details</button>' +
         '</form>' +
         '<form id="spPasswordForm" novalidate><h2>Change password</h2>' +
-          '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spPwCurrent">Current password</label><input class="sp-form-input-modern" type="password" id="spPwCurrent" name="current" autocomplete="current-password" required></div>' +
+          '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spPwCurrent">Current password</label><input class="sp-form-input-modern" type="password" id="spPwCurrent" name="current" autocomplete="current-password"><small class="sp-field-hint" data-pw-current-hint hidden>Don\'t remember it (for example after logging in with a code)? Leave it empty: we will confirm the change with a code sent to your email.</small></div>' +
           '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spPwNew">New password</label><input class="sp-form-input-modern" type="password" id="spPwNew" name="next" autocomplete="new-password" required><small class="sp-field-hint">At least 8 characters, with upper-case, lower-case and a number.</small></div>' +
           '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spPwRepeat">Repeat new password</label><input class="sp-form-input-modern" type="password" id="spPwRepeat" name="repeat" autocomplete="new-password" required></div>' +
           '<p class="sp-form-msg" data-form-msg hidden></p>' +
@@ -1083,6 +1418,10 @@
     });
 
     const pw = document.getElementById('spPasswordForm');
+    emailCodes().then(c => {
+      const hint = pw.querySelector('[data-pw-current-hint]');
+      if (hint && c.password_code) hint.hidden = false;
+    });
     pw.addEventListener('submit', async e => {
       e.preventDefault();
       const msg = pw.querySelector('[data-form-msg]');
@@ -1092,7 +1431,25 @@
         msg.textContent = 'The two new passwords do not match.';
         return;
       }
-      const r = await api('POST', '/auth/change-password', { currentPassword: field(pw, 'current').value, newPassword: field(pw, 'next').value });
+      const pwBtn = pw.querySelector('button[type="submit"]');
+      setBusy(pwBtn, true, 'Please wait…');
+      let r = await api('POST', '/auth/change-password', { currentPassword: field(pw, 'current').value, newPassword: field(pw, 'next').value });
+      setBusy(pwBtn, false);
+      if (r.ok && r.raw.otp_required) {
+        // confirm with the code sent to the account email
+        const v = await codeDialog({
+          title: 'Confirm your new password',
+          challenge: r.data,
+          button: 'Confirm & change password',
+          submit: code => api('POST', '/auth/change-password', { challenge_id: r.data.challenge_id, code })
+        });
+        if (!v || !v.ok) {
+          msg.className = 'sp-form-msg is-error';
+          msg.textContent = 'Your password was not changed (the email code was not entered). Press "Change password" to try again.';
+          return;
+        }
+        r = v;
+      }
       msg.className = 'sp-form-msg ' + (r.ok ? 'is-success' : 'is-error');
       msg.textContent = r.ok ? 'Password changed. You stay logged in on this device.' : (r.message || 'Could not change the password.');
       if (r.ok) pw.reset();

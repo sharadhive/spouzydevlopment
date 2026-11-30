@@ -16,7 +16,9 @@
     "dev-users:reset": "node src/scripts/dev-users-seed.js --reset",
     "content:check": "node src/scripts/content-check.js",
     "content:clean-test-data": "node src/scripts/content-check.js --remove-test-data",
-    "test": "node tests/run-all-tests.js"
+    "test": "node tests/run-all-tests.js",
+    "test:email": "node tests/test-email-codes.js",
+    "test:tracking": "node tests/test-tracking.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

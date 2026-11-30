@@ -54,10 +54,10 @@ const PAGES = {
   joinDoctor: { url: 'join-doctor.htm', label: 'Join as a doctor' },
   joinCounsellor: { url: 'join-counsellor.htm', label: 'Join as a counsellor' },
   refund: { url: 'refund-policy.htm', label: 'Refund & cancellation policy' },
-  payment: { url: 'payment-policy.htm', label: 'Payment & billing policy' },
+  payment: { url: 'refund-policy.htm#payments', label: 'Payments & refunds' },
   privacy: { url: 'privacy-policy.htm', label: 'Privacy policy' },
-  confidentiality: { url: 'confidentiality.htm', label: 'Confidentiality pledge' },
-  tele: { url: 'teleconsultation-policy.htm', label: 'Online sessions policy' },
+  confidentiality: { url: 'privacy-policy.htm#confidentiality', label: 'Our confidentiality promise' },
+  tele: { url: 'terms.htm#online-consultations', label: 'Online consultation terms' },
   terms: { url: 'terms.htm', label: 'Terms of use' },
   blog: { url: 'blog.htm', label: 'Blog' }
 };

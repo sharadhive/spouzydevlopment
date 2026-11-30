@@ -992,93 +992,37 @@ document.addEventListener('DOMContentLoaded', function () {
     {
       title: 'Privacy Policy',
       url: 'privacy-policy.htm',
-      desc: 'Patient confidentiality standards, data encryption & non-disclosure compliance.',
-      keywords: ['privacy policy', 'privacy', 'confidentiality', 'data protection', 'gdpr', 'dpdp', 'security'],
-      aliases: ['privacy', 'privacy policy']
+      desc: 'How we collect, use and protect your data, cookies and our confidentiality promise.',
+      keywords: ['privacy policy', 'privacy', 'confidentiality', 'confidentiality pledge', 'discretion', 'data protection', 'dpdp', 'security', 'cookie policy', 'cookies', 'cookie', 'tracking'],
+      aliases: ['privacy', 'privacy policy', 'confidentiality', 'cookies']
     },
     {
       title: 'Terms of Use',
       url: 'terms.htm',
-      desc: 'Terms and conditions governing clinical consultations, dispute mediation & digital services.',
-      keywords: ['terms of use', 'terms', 'terms and conditions', 'legal', 'agreement', 'user terms'],
-      aliases: ['terms', 'terms of use']
-    },
-    {
-      title: 'Confidentiality Pledge',
-      url: 'confidentiality.htm',
-      desc: 'Absolute clinical discretion, doctor-patient privilege & strict privacy protocols.',
-      keywords: ['confidentiality pledge', 'confidentiality', 'discretion', 'doctor-patient privilege', 'privacy pledge'],
-      aliases: ['confidentiality', 'pledge']
+      desc: 'Terms for consultations, online sessions, counselling consent, mediation and the medical and legal disclaimer.',
+      keywords: ['terms of use', 'terms', 'terms and conditions', 'legal', 'agreement', 'teleconsultation', 'online consultation', 'telemedicine', 'informed consent', 'consent', 'disclaimer', 'medical disclaimer', 'legal disclaimer'],
+      aliases: ['terms', 'terms of use', 'disclaimer', 'consent', 'teleconsultation']
     },
     {
       title: 'Refund & Cancellation Policy',
       url: 'refund-policy.htm',
-      desc: 'Transparent guidelines for session rescheduling, cancellations & refunds.',
-      keywords: ['refund & cancellation policy', 'refund policy', 'cancellation', 'refund', 'rescheduling', 'fees'],
-      aliases: ['refund', 'cancellation']
+      desc: 'Rescheduling, cancellations, refunds, payment methods and invoices.',
+      keywords: ['refund & cancellation policy', 'refund policy', 'cancellation', 'refund', 'rescheduling', 'fees', 'payment policy', 'payment', 'billing', 'invoice', 'gst'],
+      aliases: ['refund', 'cancellation', 'payment', 'billing']
     },
     {
-      title: 'Teleconsultation Policy',
-      url: 'teleconsultation-policy.htm',
-      desc: 'Telemedicine Practice Guidelines compliance for online audio & video consultations.',
-      keywords: ['teleconsultation policy', 'teleconsultation', 'telehealth', 'online consultation', 'telemedicine'],
-      aliases: ['telehealth', 'teleconsultation']
-    },
-    {
-      title: 'Solution Guarantee Terms',
-      url: 'solution-guarantee.htm',
-      desc: 'Care commitment and professional resolution standards under the SPOUZY guarantee.',
-      keywords: ['solution guarantee terms', 'solution guarantee', 'guarantee', 'resolution guarantee', 'commitment'],
-      aliases: ['guarantee', 'solution guarantee']
-    },
-    {
-      title: 'Informed Consent',
-      url: 'informed-consent.htm',
-      desc: 'Informed consent standards for counselling, intimate health examinations & mediation.',
-      keywords: ['informed consent', 'consent', 'clinical consent', 'patient consent', 'agreement'],
-      aliases: ['consent', 'informed consent']
-    },
-    {
-      title: 'Medical & Legal Disclaimer',
-      url: 'disclaimer.htm',
-      desc: 'Boundaries between clinical health guidance, legal dispute mediation & medical care.',
-      keywords: ['medical & legal disclaimer', 'disclaimer', 'medical disclaimer', 'legal disclaimer', 'advice limits'],
-      aliases: ['disclaimer']
-    },
-    {
-      title: 'Payment & Billing Policy',
-      url: 'payment-policy.htm',
-      desc: 'Fee schedules, accepted payment methods, invoicing & transparent billing rules.',
-      keywords: ['payment & billing policy', 'payment policy', 'billing', 'fees', 'pricing', 'invoicing'],
-      aliases: ['payment', 'billing', 'fees']
-    },
-    {
-      title: 'Digital Products Delivery Policy',
+      title: 'Delivery Policy',
       url: 'delivery-policy.htm',
-      desc: 'Instant delivery terms for webinars, downloadable guides & digital materials.',
-      keywords: ['digital products delivery policy', 'delivery policy', 'digital products', 'ebook delivery', 'downloads'],
+      desc: 'How e-books, webinar access and session links are delivered.',
+      keywords: ['delivery policy', 'digital products delivery policy', 'digital products', 'ebook delivery', 'downloads'],
       aliases: ['delivery', 'digital delivery']
     },
     {
-      title: 'Cookie Policy',
-      url: 'cookie-policy.htm',
-      desc: 'Essential website cookies and privacy-preserving analytics disclosure.',
-      keywords: ['cookie policy', 'cookies', 'cookie', 'tracking', 'browser storage'],
-      aliases: ['cookies', 'cookie policy']
-    },
-    {
-      title: 'Grievance Redressal Policy',
-      url: 'grievance-redressal.htm',
-      desc: 'Dedicated officer, procedure and timeline for resolving client grievances.',
-      keywords: ['grievance redressal policy', 'grievance redressal', 'grievance', 'complaints', 'ombudsman', 'redressal'],
+      title: 'Contact & Grievance Officer',
+      url: 'contactus.htm#grievance',
+      desc: 'Raise a complaint with our Grievance Officer: acknowledged in 48 hours, resolved within one month.',
+      keywords: ['grievance', 'grievance officer', 'grievance redressal', 'complaint', 'complaints', 'redressal'],
       aliases: ['grievance', 'complaints']
-    },
-    {
-      title: 'Reviews & Testimonials Policy',
-      url: 'testimonials-policy.htm',
-      desc: 'Ethical testimonial standards without compromising patient privacy or doctor privilege.',
-      keywords: ['reviews & testimonials policy', 'testimonials policy', 'reviews', 'testimonials', 'patient feedback'],
-      aliases: ['reviews', 'testimonials']
     },
 
     // 7. Additional Guides & Resources

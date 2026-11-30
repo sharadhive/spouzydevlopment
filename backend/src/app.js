@@ -47,6 +47,12 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
+// Keep the admin console and the API out of search results (ISS-14)
+app.use(['/admin', '/api'], (req, res, next) => {
+  res.set('X-Robots-Tag', 'noindex, nofollow');
+  next();
+});
+
 // Cookie parser & CSRF cookie attachment
 app.use(cookieParser());
 app.use(attachCsrfCookie);
@@ -86,6 +92,17 @@ if (fs.existsSync(adminDistPath)) {
     `);
   });
 }
+
+// Policy pages that were merged into the 5 main policies: old links keep working (301 to the new section)
+const { MOVED_PAGES } = require('./config/moved-pages');
+Object.entries(MOVED_PAGES).forEach(([from, to]) => {
+  const base = from.replace(/\.htm$/, '');
+  app.get([`/${base}`, `/${base}.htm`, `/${base}.html`], (req, res) => {
+    const q = req.originalUrl.indexOf('?');
+    const [page, hash] = to.split('#');
+    res.redirect(301, `/${page}${q >= 0 ? req.originalUrl.slice(q) : ''}${hash ? `#${hash}` : ''}`);
+  });
+});
 
 // Serve Public Website static assets & HTML pages from website/ directory
 const websitePath = path.resolve(__dirname, '../../website');

@@ -10,7 +10,9 @@ export default function Layout() {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const mustChange = !!user?.must_change_password;
+  // Only administrators change their own password here; other staff get theirs from the administrator
+  const canChangePassword = !!user?.isAdmin;
+  const mustChange = canChangePassword && !!user?.must_change_password;
   const location = useLocation();
 
   // Desktop: full menu at the top of the page; after scrolling down it shrinks to icons only
@@ -73,7 +75,7 @@ export default function Layout() {
   const canSeeAppointments = user && user.can('appointments:view');
   const canSeeShop = user && (user.can('orders:view') || user.can('packages:view') || user.can('offers:view'));
   const canSeeContent = user && (user.can('content:view') || user.can('blogs:view') || user.can('moderation:view'));
-  const canSeeSettings = user && (user.can('settings:content') || user.can('settings:gateway'));
+  const canSeeSettings = user && (user.can('settings:content') || user.can('settings:gateway') || user.can('settings:mail') || user.can('settings:tracking'));
   const canSeeUsers = user && (user.isAdmin || user.can('users:manage'));
   const canSeeVerifications = user && user.can('verifications:view');
 
@@ -96,7 +98,7 @@ export default function Layout() {
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) closePeek(); }}
       >
         <div className="sp-sidebar-brand">
-          <img src="/image/spouzy.png" alt="SPOUZY" />
+          <img src="/image/spouzy.png?v=20261128" alt="SPOUZY" />
           <div className="sp-brand-text">
             <h1>SPOUZY</h1>
             <span>MANAGEMENT CONSOLE</span>
@@ -177,7 +179,7 @@ export default function Layout() {
 
           {canSeeSettings && (
             <NavLink to="/settings" onClick={closeMobileMenu} className={({ isActive }) => `sp-nav-item ${isActive ? 'active' : ''}`}>
-              <span className="sp-nav-inner"><i className="fa fa-sliders" aria-hidden="true"></i><span className="sp-nav-label">{user?.can('settings:gateway') ? 'Settings & Gateway' : 'Site Settings'}</span></span>
+              <span className="sp-nav-inner"><i className="fa fa-sliders" aria-hidden="true"></i><span className="sp-nav-label">{user?.can('settings:gateway') || user?.can('settings:mail') || user?.can('settings:tracking') ? 'Settings & Drivers' : 'Site Settings'}</span></span>
             </NavLink>
           )}
 
@@ -226,15 +228,17 @@ export default function Layout() {
             <span style={{ fontWeight: 500, fontSize: '13px' }}>
               {user?.name || 'Staff User'}
             </span>
-            <button
-              type="button"
-              onClick={() => setPasswordOpen(true)}
-              className="sp-btn sp-btn-secondary"
-              style={{ padding: '5px 10px', fontSize: '12px' }}
-              title="Change password"
-            >
-              <i className="fa fa-key"></i>
-            </button>
+            {canChangePassword && (
+              <button
+                type="button"
+                onClick={() => setPasswordOpen(true)}
+                className="sp-btn sp-btn-secondary"
+                style={{ padding: '5px 10px', fontSize: '12px' }}
+                title="Change password"
+              >
+                <i className="fa fa-key"></i>
+              </button>
+            )}
             <button 
               type="button" 
               onClick={handleLogout} 
@@ -254,7 +258,7 @@ export default function Layout() {
               <button type="button" className="sp-btn sp-btn-primary sp-btn-sm" onClick={() => setPasswordOpen(true)}>Change password</button>
             </div>
           )}
-          <ChangePasswordModal isOpen={passwordOpen || false} forced={false} onClose={() => setPasswordOpen(false)} />
+          {canChangePassword && <ChangePasswordModal isOpen={passwordOpen || false} forced={false} onClose={() => setPasswordOpen(false)} />}
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

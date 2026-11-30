@@ -6,6 +6,7 @@ import { ENQUIRY_STATUSES, statusLabel, formatDateIST, formatDateTimeIST } from 
 import StatusBadge from '../components/StatusBadge';
 import Modal from '../components/Modal';
 import HelpBox from '../components/HelpBox';
+import SourceBadge from '../components/SourceBadge';
 
 const SOURCE_LABELS = { contact_page: 'Contact page', floating_widget: 'Callback widget', other: 'Other' };
 
@@ -228,7 +229,7 @@ export default function EnquiriesPage() {
               ) : (
                 enquiries.map((e) => (
                   <tr key={e.id}>
-                    <td><strong style={{ color: 'var(--sp-copper)' }}>{e.reference_no}</strong></td>
+                    <td><strong style={{ color: 'var(--sp-copper)' }}>{e.reference_no}</strong><SourceBadge source={e.ad_source} /></td>
                     <td><strong>{e.name}</strong></td>
                     <td>
                       <div>{e.email}</div>

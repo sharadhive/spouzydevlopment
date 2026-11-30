@@ -124,6 +124,18 @@ class AuthService {
       throw new Error('Invalid email or password.');
     }
 
+    return this.startCustomerSession(user, { ipAddress, userAgent });
+  }
+
+  /**
+   * Log a customer in without a password check (after the email code of a new account or a
+   * password reset was confirmed). `user` must be a customer User with its role loaded.
+   */
+  async startCustomerSession(user, { ipAddress, userAgent, req } = {}) {
+    if (req) {
+      ipAddress = ipAddress || req.headers['x-forwarded-for'] || req.socket?.remoteAddress;
+      userAgent = userAgent || req.headers['user-agent'];
+    }
     user.last_login_at = new Date();
     await user.save();
 
@@ -222,7 +234,16 @@ class AuthService {
   /**
    * Customer account registration
    */
-  async registerCustomer({ name, email, password, firstName, lastName, phone, consent, category }) {
+  async registerCustomer(input) {
+    const data = await this.validateCustomerSignup(input);
+    return this.createCustomer({ ...data, passwordHash: await hashPassword(data.password) });
+  }
+
+  /**
+   * Check a sign-up form (fields, email and mobile not used yet) without creating anything.
+   * Returns { fullName, email, phone, password }.
+   */
+  async validateCustomerSignup({ name, email, password, firstName, lastName, phone, consent, category }) {
     const { createValidator, ValidationError } = require('../config/validation');
     const rawCat = category === undefined || category === null ? '' : String(category).trim();
     const REGULAR_CATEGORIES = ['', 'neither', 'regular'];
@@ -259,19 +280,41 @@ class AuthService {
       throw err;
     }
 
+    return { fullName, email: cleanEmail, phone: data.phone, password: data.password };
+  }
+
+  /**
+   * Create the customer account (after validateCustomerSignup and, when email codes are on,
+   * after the code from the email was entered).
+   */
+  async createCustomer({ fullName, email, phone, passwordHash }) {
+    const { ValidationError } = require('../config/validation');
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    // the email or mobile may have been registered while the code was on its way
+    if (await models.User.findOne({ where: { email: cleanEmail } })) {
+      const err = new ValidationError({ email: 'An account with this email already exists. Please log in instead.' }, 'An account with this email already exists. Please log in instead.');
+      err.status = 409;
+      throw err;
+    }
+    const samePhone = await this.customersByPhone(phone);
+    if (samePhone.length) {
+      const msg = `This mobile number is already registered (${this.maskEmail(samePhone[0].email)}). Please log in instead.`;
+      const err = new ValidationError({ phone: msg }, msg);
+      err.status = 409;
+      throw err;
+    }
     const customerRole = await models.Role.findOne({ where: { slug: 'customer' } });
     if (!customerRole) {
       throw new Error('Customer role not configured. Run npm run db:seed.');
     }
 
-    const parts = fullName.split(' ');
-    const passwordHash = await hashPassword(data.password);
+    const parts = String(fullName || '').trim().split(' ');
     const user = await models.User.create({
       email: cleanEmail,
       password_hash: passwordHash,
       first_name: parts[0],
       last_name: parts.slice(1).join(' '),
-      phone: data.phone,
+      phone,
       role_id: customerRole.id,
       is_active: true
     });

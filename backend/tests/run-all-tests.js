@@ -1098,7 +1098,7 @@ async function runTestSuite() {
 
     // FAQs: placement, Excel sample, upload preview/apply, download
     await Faq.destroy({ where: {} });
-    const fHome = await requestApi('POST', '/api/admin/faqs', { question: 'Is our session strictly confidential?', answer_text: 'Yes. See our [Confidentiality Pledge](confidentiality.htm).', show_on_home: true, show_on_faq_page: false }, auth);
+    const fHome = await requestApi('POST', '/api/admin/faqs', { question: 'Is our session strictly confidential?', answer_text: 'Yes. See our [Privacy Policy](privacy-policy.htm#confidentiality).', show_on_home: true, show_on_faq_page: false }, auth);
     const fTemplate = await requestApi('GET', '/api/admin/faqs/template', null, auth);
     const xlsxUtil = require('../src/utils/xlsx');
     const header = ['ID (empty = new)', 'Category', 'Question *', 'Answer *', 'Order', 'Show on website', 'FAQ page', 'Pre-Marriage', 'Post-Marriage', 'Relationship Guidance', 'Intimate Health Care', 'Intimate Aesthetics Treatment', 'Divorce Mediation', 'Prevent Sexual Violence'];
@@ -1141,7 +1141,7 @@ async function runTestSuite() {
     recordTest('FAQs show where chosen: FAQ page, homepage only, and each "What We Do" page; answers keep bullets and links',
       fPagePre.data.total === 210 && fPageHealth.data.total === 84 && fFaqPage.data.data.length === 420 &&
       fHomeList.data.data.length === 1 && fHomeList.data.data[0].id === fHome.data.data.id && !fFaqPage.data.data.some(f => f.id === fHome.data.data.id) &&
-      /<ul><li>first point<\/li>/.test(fPagePre.data.data[0].answer_html) && /<a href="confidentiality.htm">/.test(fHome.data.data.answer_html));
+      /<ul><li>first point<\/li>/.test(fPagePre.data.data[0].answer_html) && /<a href="privacy-policy.htm#confidentiality">/.test(fHome.data.data.answer_html));
 
     const someIds = fFaqPage.data.data.slice(0, 5).map(f => f.id);
     const fBulk = await requestApi('POST', '/api/admin/faqs/bulk', { ids: someIds, action: 'add_page', page: 'divorce-mediation' }, auth);

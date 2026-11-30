@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import Modal from './Modal';
 import { formatDateIST } from '../constants/statuses';
 import { errorText, ImageField, Toggle, FormActions, Thumb, previewSrc } from './content/common';
+import PageLinkField from './PageLinkField';
+import { linkLabel } from '../constants/websitePages';
 
 const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
 
@@ -177,7 +179,7 @@ export default function OffersPanel({ onMessage, registerAdd }) {
                         <div>{o.package.name}</div>
                         {o.offer_price_inr ? <small><strong>{inr(o.offer_price_inr)}</strong> <s style={{ color: '#999' }}>{inr(o.package.price_inr)}</s></small> : <small style={{ color: '#888' }}>Normal price</small>}
                       </>
-                    ) : <small style={{ color: '#888' }}>{o.cta_url ? `Links to ${o.cta_url}` : 'Links to Packages'}</small>}
+                    ) : <small style={{ color: '#888' }}>{o.cta_url ? `Opens ${linkLabel(o.cta_url)}` : 'Opens Care Packages'}</small>}
                   </td>
                   <td><small>{dateRange(o)}</small></td>
                   <td>{o.show_popup ? 'Yes' : <span style={{ color: '#999' }}>No</span>}</td>
@@ -256,7 +258,7 @@ export default function OffersPanel({ onMessage, registerAdd }) {
                   <label className="sp-form-label">Button opens</label>
                   {editing.package_id
                     ? <input className="sp-input" disabled value={`Packages page, ${editPkg ? editPkg.name : 'the package'} highlighted`} />
-                    : <input className="sp-input" maxLength={255} placeholder="packages.htm, pre-marriage.htm or https://…" value={editing.cta_url} onChange={(e) => setEditing({ ...editing, cta_url: e.target.value })} />}
+                    : <PageLinkField value={editing.cta_url} emptyLabel="Care Packages (default)" onChange={(v) => setEditing({ ...editing, cta_url: v })} />}
                 </div>
               </div>
 

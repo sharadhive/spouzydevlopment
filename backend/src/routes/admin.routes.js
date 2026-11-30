@@ -48,6 +48,7 @@ const appointmentService = require('../services/appointment.service');
 const contentService = require('../services/content.service');
 const paymentService = require('../services/payment.service');
 const auditService = require('../services/audit.service');
+const trackingService = require('../services/tracking.service');
 
 // Protect all admin routes: must be authenticated and not a customer
 router.use(authenticate);
@@ -423,6 +424,7 @@ router.get('/dashboard/content-summary', requirePermission(['content:view', 'blo
 router.get('/enquiries', requirePermission('enquiries:view'), async (req, res, next) => {
   try {
     const result = await enquiryService.listEnquiries(req.query);
+    result.enquiries = await trackingService.attach('enquiry', result.enquiries);
     res.json({ success: true, data: result });
   } catch (err) {
     next(err);
@@ -431,8 +433,8 @@ router.get('/enquiries', requirePermission('enquiries:view'), async (req, res, n
 
 router.get('/enquiries/export/csv', requirePermission('enquiries:export'), async (req, res, next) => {
   try {
-    const enquiries = await Enquiry.findAll({ order: [['id', 'DESC']] });
-    const headers = ['Reference', 'Date (IST)', 'Name', 'Email', 'Phone', 'WhatsApp', 'Service', 'Preferred Contact', 'Source', 'Consent', 'Status', 'Message'];
+    const enquiries = await trackingService.attach('enquiry', await Enquiry.findAll({ order: [['id', 'DESC']] }));
+    const headers = ['Reference', 'Date (IST)', 'Name', 'Email', 'Phone', 'WhatsApp', 'Service', 'Preferred Contact', 'Source', 'Came from', 'Campaign', 'Consent', 'Status', 'Message'];
     
     let csv = headers.map(sanitizeCsvValue).join(',') + '\n';
     enquiries.forEach(e => {
@@ -446,6 +448,8 @@ router.get('/enquiries/export/csv', requirePermission('enquiries:export'), async
         e.service_interest || e.subject || '',
         e.preferred_contact_method || e.preferred_clinic || '',
         e.source || '',
+        e.ad_source ? e.ad_source.channel : '',
+        e.ad_source ? (e.ad_source.campaign || '') : '',
         e.consent_agreed ? 'Yes' : 'No',
         e.status,
         e.message
@@ -463,7 +467,7 @@ router.get('/enquiries/export/csv', requirePermission('enquiries:export'), async
 
 router.get('/enquiries/:id', requirePermission('enquiries:view'), async (req, res, next) => {
   try {
-    const enquiry = await enquiryService.getEnquiryById(req.params.id);
+    const enquiry = await trackingService.attachOne('enquiry', await enquiryService.getEnquiryById(req.params.id));
     res.json({ success: true, data: enquiry });
   } catch (err) {
     res.status(404).json({ success: false, message: err.message });
@@ -645,6 +649,7 @@ router.patch('/career-applications/:id', requirePermission('careers:edit'), asyn
 router.get('/appointments', requirePermission('appointments:view'), async (req, res, next) => {
   try {
     const result = await appointmentService.listAppointments(req.query);
+    result.appointments = await trackingService.attach('appointment', result.appointments);
     res.json({ success: true, data: result });
   } catch (err) {
     next(err);
@@ -653,7 +658,7 @@ router.get('/appointments', requirePermission('appointments:view'), async (req, 
 
 router.get('/appointments/:id', requirePermission('appointments:view'), async (req, res, next) => {
   try {
-    const appt = await appointmentService.getById(req.params.id);
+    const appt = await trackingService.attachOne('appointment', await appointmentService.getById(req.params.id));
     res.json({ success: true, data: appt });
   } catch (err) {
     res.status(404).json({ success: false, message: err.message });
@@ -1402,6 +1407,89 @@ router.put('/gateway-config', requirePermission('settings:gateway'), async (req,
   }
 });
 
+// Mail driver (Settings → Mail Driver): SMTP account for verification codes and staff login emails
+const mailService = require('../services/mail.service');
+
+router.get('/mail-config', requirePermission('settings:mail'), async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await mailService.getForAdmin() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/mail-config', requirePermission('settings:mail'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const data = await mailService.saveFromAdmin(b, req.user.id);
+    await auditService.log({
+      userId: req.user.id,
+      action: 'MAIL_CONFIG_UPDATE',
+      entityType: 'MailConfig',
+      newValues: { driver: b.driver, provider: b.provider, host: b.host, port: b.port, security: b.security, username: b.username, from_email: b.from_email, is_active: b.is_active, otp_signup: b.otp_signup, otp_password: b.otp_password, password: b.password ? '[CHANGED]' : undefined },
+      req
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Tracking & Ads driver (Google Analytics, Google Ads, Meta Pixel, Microsoft Clarity, Tag Manager)
+router.get('/tracking-config', requirePermission('settings:tracking'), async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await trackingService.getForAdmin() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/tracking-config', requirePermission('settings:tracking'), async (req, res) => {
+  try {
+    const data = await trackingService.saveFromAdmin(req.body || {}, req.user.id);
+    await auditService.log({
+      userId: req.user.id,
+      action: 'TRACKING_CONFIG_UPDATE',
+      entityType: 'TrackingConfig',
+      newValues: {
+        consent_required: data.consent_required,
+        ga4: data.ga4_enabled ? data.ga4_id : 'off',
+        google_ads: data.gads_enabled ? data.gads_id : 'off',
+        meta_pixel: data.meta_enabled ? data.meta_pixel_id : 'off',
+        clarity: data.clarity_enabled ? data.clarity_id : 'off',
+        gtm: data.gtm_enabled ? data.gtm_id : 'off'
+      },
+      req
+    });
+    res.json({ success: true, message: 'Tracking settings saved. The website uses them within a minute.', data });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Where customers come from (ad campaigns, search, social, direct) for the last N days
+router.get('/tracking-report', requirePermission(['settings:tracking', 'orders:view', 'appointments:view']), async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await trackingService.report(req.query.days) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Send a test email with the settings in the form (or the saved ones)
+router.post('/mail-config/test', requirePermission('settings:mail'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const result = await mailService.sendTest(b.settings || null, b.to || req.user.email);
+    await auditService.log({ userId: req.user.id, action: 'MAIL_TEST_SENT', entityType: 'MailConfig', newValues: { to: b.to || req.user.email }, req });
+    res.json({ success: true, message: result.message, data: await mailService.getForAdmin() });
+  } catch (err) {
+    let data = null;
+    try { data = await mailService.getForAdmin(); } catch (e) { /* ignore */ }
+    res.status(err.status && err.status < 500 ? err.status : 400).json({ success: false, message: err.message, errors: err.errors, data });
+  }
+});
+
 // ============================================================================
 // 7b. CUSTOMER PACKAGES, ORDERS & CUSTOMERS
 // ============================================================================
@@ -1587,7 +1675,9 @@ router.post('/notifications/read', async (req, res, next) => {
 
 router.get('/package-orders', requirePermission('orders:view'), async (req, res, next) => {
   try {
-    res.json({ success: true, data: await shopService.listOrdersAdmin(req.query) });
+    const data = await shopService.listOrdersAdmin(req.query);
+    data.orders = await trackingService.attach('order', data.orders);
+    res.json({ success: true, data });
   } catch (err) {
     next(err);
   }
@@ -1613,6 +1703,7 @@ router.get('/customers', requirePermission('orders:view'), async (req, res, next
       const seen = lastSeen[c.id] ? new Date(lastSeen[c.id]) : null;
       return { ...c, last_seen: seen, active_today: !!seen && seen >= todayStart };
     });
+    data.customers = await trackingService.attach('customer', data.customers);
     res.json({ success: true, data });
   } catch (err) {
     next(err);
@@ -1703,7 +1794,7 @@ router.get('/chat-unanswered', requirePermission('enquiries:view'), async (req, 
 router.get('/users', requireRole(['admin']), async (req, res, next) => {
   try {
     const users = await User.findAll({
-      attributes: ['id', 'email', 'phone', 'first_name', 'last_name', 'is_active', 'createdAt', 'last_login_at', 'custom_permissions'],
+      attributes: ['id', 'email', 'phone', 'first_name', 'last_name', 'is_active', 'createdAt', 'updatedAt', 'last_login_at', 'custom_permissions'],
       include: [{ model: Role, as: 'role', attributes: ['id', 'name', 'slug', 'permissions'] }],
       order: [['id', 'ASC']]
     });
@@ -1713,33 +1804,50 @@ router.get('/users', requireRole(['admin']), async (req, res, next) => {
   }
 });
 
+/** Email a staff member the login details the administrator just set (only when asked) */
+async function emailStaffLogin(user, password, isNew) {
+  const adminUrl = `${String(require('../config/environment').urls.publicUrl || '').replace(/\/+$/, '')}/admin`;
+  const mail = mailService.staffLoginEmail({ name: user.first_name, email: user.email, password, adminUrl, isNew });
+  try {
+    await mailService.send({ to: user.email, ...mail });
+    return { sent: true, message: `Login details emailed to ${user.email}.` };
+  } catch (err) {
+    return { sent: false, message: `The account was saved, but the email could not be sent: ${err.message}` };
+  }
+}
+
 router.post('/users', requireRole(['admin']), async (req, res, next) => {
   try {
-    const { name, email, phone, password, role_id } = req.body;
+    const { name, email, phone, password, role_id, send_login_email } = req.body || {};
     const { hashPassword } = require('../config/security');
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email))) throw new Error('A valid email is required.');
     if (!password || String(password).length < 8) throw new Error('Password must be at least 8 characters.');
     const role = await Role.findByPk(parseInt(role_id, 10));
     if (!role) throw new Error('Please choose a valid role.');
     if (role.slug === 'customer') throw new Error('Staff accounts cannot use the customer role.');
-    const password_hash = await hashPassword(password);
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (await User.findOne({ where: { email: cleanEmail } })) throw new Error('An account with this email already exists.');
+    const password_hash = await hashPassword(String(password));
     const nameParts = (name || 'Staff User').trim().split(/\s+/);
     const first_name = nameParts[0] || 'Staff';
     const last_name = nameParts.slice(1).join(' ') || 'Member';
+    // The administrator sets staff passwords; staff do not have to (and cannot) change them
     const user = await User.create({
       first_name,
       last_name,
-      email: email.toLowerCase(),
+      email: cleanEmail,
       phone,
       password_hash,
       role_id: role.id,
       is_active: true,
-      must_change_password: true
+      must_change_password: false
     });
-    await auditService.log({ userId: req.user.id, action: 'USER_CREATE', entityType: 'User', entityId: String(user.id), newValues: { email: user.email, role: role.slug }, req });
+    await auditService.log({ userId: req.user.id, action: 'USER_CREATE', entityType: 'User', entityId: String(user.id), newValues: { email: user.email, role: role.slug, login_email: !!send_login_email }, req });
+    const mailResult = send_login_email ? await emailStaffLogin(user, String(password), true) : null;
     res.status(201).json({
       success: true,
-      data: { id: user.id, name: `${user.first_name} ${user.last_name}`, email: user.email }
+      data: { id: user.id, name: `${user.first_name} ${user.last_name}`, email: user.email },
+      login_email: mailResult
     });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
@@ -1759,6 +1867,13 @@ router.put('/users/:id', requireRole(['admin']), async (req, res) => {
       updates.last_name = parts.slice(1).join(' ') || user.last_name;
     }
     if (b.phone !== undefined) updates.phone = String(b.phone).trim();
+    if (b.email !== undefined && String(b.email).trim().toLowerCase() !== user.email) {
+      const newEmail = String(b.email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail)) throw new Error('Please enter a valid email address.');
+      if (user.role && user.role.slug === 'customer') throw new Error('Customer emails are changed on the Customers page.');
+      if (await User.findOne({ where: { email: newEmail } })) throw new Error('Another account already uses this email.');
+      updates.email = newEmail;
+    }
     if (b.role_id !== undefined) {
       const role = await Role.findByPk(parseInt(b.role_id, 10));
       if (!role || role.slug === 'customer') throw new Error('Please choose a valid staff role.');
@@ -1773,16 +1888,20 @@ router.put('/users/:id', requireRole(['admin']), async (req, res) => {
       if (String(b.password).length < 8) throw new Error('Password must be at least 8 characters.');
       const { hashPassword } = require('../config/security');
       updates.password_hash = await hashPassword(String(b.password));
-      updates.must_change_password = user.id !== req.user.id;
+      updates.must_change_password = false; // set by the administrator; staff keep it
     }
     await user.update(updates);
     if (updates.is_active === false || updates.password_hash) {
       // End existing sessions when an account is disabled or its password is reset
+      // (an administrator changing their own password stays logged in on this device)
       const { Session } = require('../models');
-      await Session.destroy({ where: { user_id: user.id } });
+      const where = { user_id: user.id };
+      if (user.id === req.user.id && req.sessionId) where.id = { [Op.ne]: req.sessionId };
+      await Session.destroy({ where });
     }
     await auditService.log({ userId: req.user.id, action: 'USER_UPDATE', entityType: 'User', entityId: String(user.id), newValues: { ...b, password: b.password ? '[RESET]' : undefined }, req });
-    res.json({ success: true, data: { id: user.id, email: user.email, is_active: user.is_active, role_id: user.role_id } });
+    const mailResult = b.password && b.send_login_email ? await emailStaffLogin(user, String(b.password), false) : null;
+    res.json({ success: true, data: { id: user.id, email: user.email, is_active: user.is_active, role_id: user.role_id }, login_email: mailResult });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }

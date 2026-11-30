@@ -85,7 +85,7 @@ export function BlogsPanel({ onMessage, registerAdd }) {
 
   return (
     <div>
-      <p style={{ marginTop: 0, fontSize: '13px', color: '#666' }}>Published articles appear on the website's Blog page as picture cards, each with its own page (<code>blog.htm?article=…</code>). Articles with a 16:9 banner also slide in the banner at the top of the Blog page.</p>
+      <p style={{ marginTop: 0, fontSize: '13px', color: '#666' }}>Published articles appear on the website's Blog page as picture cards, each with its own article page. Articles with a 16:9 banner also slide in the banner at the top of the Blog page.</p>
       <div className="sp-table-wrapper">
         <table className="sp-table">
           <thead><tr><th style={{ width: '110px' }}>Picture</th><th>Title</th><th>Category</th><th>Status</th><th>Published</th><th>Views</th><th></th></tr></thead>

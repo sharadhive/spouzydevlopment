@@ -252,7 +252,7 @@ function FaqListView({ faqs, meta, canEdit, onEdit, onDelete, onQuick, onImport,
         <button type="button" className={where === '' ? 'is-active' : ''} onClick={() => setWhere('')}>All <b>{faqs.length}</b></button>
         <button type="button" className={where === 'faq' ? 'is-active' : ''} onClick={() => setWhere('faq')}>FAQ page <b>{meta.faq_page || 0}</b></button>
         {(meta.pages || []).map(p => (
-          <button key={p.key} type="button" className={where === p.key ? 'is-active' : ''} onClick={() => setWhere(p.key)} title={`Shown on ${p.file}`}>
+          <button key={p.key} type="button" className={where === p.key ? 'is-active' : ''} onClick={() => setWhere(p.key)} title={`Shown on the ${p.label} page`}>
             {p.label} <b>{p.count}</b>
           </button>
         ))}
@@ -485,7 +485,7 @@ function FaqEditor({ faq, pages, categories, onClose, onSaved, onError }) {
             <button type="button" className="sp-link-btn" onClick={() => setShowPreview(!showPreview)}>{showPreview ? 'Hide preview' : 'Show preview'}</button>
           </div>
           <textarea id="faqA" className="sp-textarea" rows="7" value={f.answer_text} onChange={(e) => set('answer_text', e.target.value)} required />
-          <small className="sp-faq-format">Empty line = new paragraph · start a line with <code>- </code> for a bullet · <code>**bold**</code> · link: <code>[Confidentiality Pledge](confidentiality.htm)</code></small>
+          <small className="sp-faq-format">Empty line = new paragraph · start a line with <code>- </code> for a bullet · <code>**bold**</code> · link: <code>[link text](page address)</code>, copy the address from the website</small>
           {showPreview && <div className="sp-faq-answer-preview is-box" dangerouslySetInnerHTML={{ __html: textToHtmlPreview(f.answer_text) || '<p style="color:#999">The answer will appear here.</p>' }} />}
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
@@ -502,8 +502,8 @@ function FaqEditor({ faq, pages, categories, onClose, onSaved, onError }) {
         <fieldset className="sp-faq-placement">
           <legend>Where should it show?</legend>
           <div className="sp-faq-placement-main">
-            <label><input type="checkbox" checked={!!f.show_on_faq_page} onChange={(e) => set('show_on_faq_page', e.target.checked)} /> FAQ page <small>faq.htm</small></label>
-            <label><input type="checkbox" checked={!!f.show_on_home} onChange={(e) => set('show_on_home', e.target.checked)} /> Homepage questions <small>index.htm</small></label>
+            <label><input type="checkbox" checked={!!f.show_on_faq_page} onChange={(e) => set('show_on_faq_page', e.target.checked)} /> FAQ page</label>
+            <label><input type="checkbox" checked={!!f.show_on_home} onChange={(e) => set('show_on_home', e.target.checked)} /> Homepage questions</label>
           </div>
           <div className="sp-faq-placement-pages">
             <span>What We Do pages:</span>
@@ -769,7 +769,7 @@ function VisitorQuestionsView({ canEdit, onMessage, onPublished }) {
             <div className="sp-form-group">
               <label className="sp-form-label">Answer *</label>
               <textarea className="sp-textarea" rows="6" value={answering.answer_text} onChange={(e) => setAnswering({ ...answering, answer_text: e.target.value })} required />
-              <small className="sp-faq-format">Empty line = new paragraph · <code>- </code> bullet · <code>**bold**</code> · <code>[text](page.htm)</code></small>
+              <small className="sp-faq-format">Empty line = new paragraph · <code>- </code> bullet · <code>**bold**</code> · <code>[link text](page address)</code></small>
             </div>
             <div className="sp-form-group">
               <label className="sp-form-label">FAQ category</label>

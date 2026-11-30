@@ -107,7 +107,7 @@ export default function App() {
                 </PermissionRoute>
               } />
               <Route path="settings" element={
-                <PermissionRoute required={['settings:content', 'settings:gateway']} moduleName="System Settings">
+                <PermissionRoute required={['settings:content', 'settings:gateway', 'settings:mail', 'settings:tracking']} moduleName="System Settings">
                   <SettingsPage />
                 </PermissionRoute>
               } />

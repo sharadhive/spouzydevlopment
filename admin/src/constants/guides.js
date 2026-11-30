@@ -37,14 +37,14 @@ export const GUIDES = {
       'A red "Image missing" box means the photo file is gone; upload it again.',
       'Changes appear on the website straight away; refresh the homepage to check.'
     ],
-    where: 'index.htm (homepage slider)'
+    where: 'Homepage (top slider)'
   },
   'content.sections': {
     title: 'Homepage Titles',
     what: 'The headings and short introductions of the homepage blocks (services, testimonials, questions).',
     steps: ['Edit the title or subtitle of a block and Save.', 'Switch a block off to hide it from the homepage.'],
     tips: ['Keep titles short: one line on a phone is about 30 characters.'],
-    where: 'index.htm'
+    where: 'Homepage'
   },
   'content.tips': {
     title: 'Relationship Tips',
@@ -54,7 +54,7 @@ export const GUIDES = {
       'Set the order and "Seconds on screen", and tick Active. Inactive tips are kept but not shown.'
     ],
     tips: ['If a tip photo is missing, the website shows one of the built-in photos instead.'],
-    where: 'index.htm (Daily Tip card)'
+    where: 'Homepage (Daily Tip card)'
   },
   'content.blogs': {
     title: 'Blog',
@@ -69,7 +69,7 @@ export const GUIDES = {
       'Start each article with a two- or three-sentence direct answer: search engines and AI assistants quote that part.',
       'Do not promise results ("guaranteed", "100%", "best"): these are not allowed for doctors under NMC rules.'
     ],
-    where: 'blog.htm'
+    where: 'Blog page'
   },
   'content.faqs': {
     title: 'FAQs',
@@ -83,11 +83,11 @@ export const GUIDES = {
     ],
     tips: [
       '"Download all" gives you an Excel copy. Edit it and upload it again: rows keep their ID, so questions are updated, not doubled.',
-      'In answers: empty line = new paragraph, "- " = bullet point, **bold**, [link text](page.htm).',
+      'In answers: empty line = new paragraph, "- " = bullet point, **bold**, [link text](page address).',
       'Rows with a problem are listed by Excel row number and skipped; the rest are imported.',
       'The chat assistant learns new answers immediately.'
     ],
-    where: 'faq.htm, index.htm (homepage questions) and the What We Do pages'
+    where: 'FAQ page, homepage questions and the What We Do pages'
   },
   'content.stories': {
     title: 'Client Stories',
@@ -102,7 +102,7 @@ export const GUIDES = {
       '"Used SPOUZY care" is ticked automatically when the account has a completed or paid appointment or package.',
       'NMC rules (October 2026) do not allow patient testimonials promoting doctors. Keep approved stories general and never about a named doctor or medical result.'
     ],
-    where: 'index.htm and testimonials-policy.htm'
+    where: 'Homepage and the Reviews & Testimonials page'
   },
   'content.media': {
     title: 'Media Library',
@@ -151,7 +151,7 @@ export const GUIDES = {
       'Applications tab: open an application, download the resume and update the status with notes.'
     ],
     tips: [],
-    where: 'careers.htm'
+    where: 'Careers page'
   },
   appointments: {
     title: 'Appointments',
@@ -236,7 +236,7 @@ export const GUIDES = {
       'The homepage "Packages" section shows the first six packages that are switched on, in the order you set here.',
       'A package with a live offer shows an "Offer" note in the price column.'
     ],
-    where: 'packages.htm and the Packages section on the homepage'
+    where: 'Care Packages page and the Packages section on the homepage'
   },
   'shop.bills': {
     title: 'Bills',
@@ -254,7 +254,7 @@ export const GUIDES = {
       'A sent bill cannot be changed. Check the details before sending.',
       'Customers who booked without an account cannot see bills in an account: open the bill and print or save it as PDF to share it.'
     ],
-    where: 'My Account → My bills, and the bill page (invoice.htm)'
+    where: 'My Account → My bills, and the printable bill page'
   },
   notifications: {
     title: 'Notifications',
@@ -276,7 +276,7 @@ export const GUIDES = {
       'Press Add Offer. Give it a title, a badge such as "20% OFF" and one short line of text.',
       'Upload the offer card image: best 1080 × 1350 px (4:5 portrait) or 1080 × 1080 px (square). The whole image is shown; nothing is cut off.',
       'Optional: choose the package the offer is for. Admins can also enter an offer price; customers then pay that price in the cart and the normal price shows crossed out.',
-      'Without a package, enter the page the button should open (for example pre-marriage.htm).',
+      'Without a package, choose the page the button should open from the list (for example Pre-Marriage Guidance).',
       'Set the first and last day. The offer starts and ends by itself at midnight India time.',
       'Check the preview on the right, then Save. Use Turn off to pause an offer without deleting it.'
     ],
@@ -288,7 +288,7 @@ export const GUIDES = {
       'Only admins can set or change an offer price. Content editors can add offers that show on a card at the normal price.',
       'Avoid promises such as "guaranteed results" or "100% cure" in offer images.'
     ],
-    where: 'Popup on every page except Packages, cart, login, account and booking; the linked package card on the homepage and packages.htm'
+    where: 'Popup on every page except Packages, cart, login, account and booking; the linked package card on the homepage and the Care Packages page'
   },
   'shop.customers': {
     title: 'Customers',
@@ -320,12 +320,44 @@ export const GUIDES = {
     ],
     tips: ['While the driver is off, the website shows "Online payment integration is coming soon" and paid items wait in the cart.']
   },
+  'settings.mail': {
+    title: 'Mail Driver (email codes)',
+    what: 'The email account that sends the 6-digit codes: when a customer creates an account, logs in with a code, changes the password or forgot the password. It can also email staff their login details.',
+    steps: [
+      'Choose your email provider: cPanel / your domain email (for example name@spouzy.com), Gmail, Outlook, Zoho, Hostinger or another SMTP server. The host and port fill in by themselves.',
+      'Enter the username (the full email address) and its password. Gmail and Outlook need an App password instead of the normal password.',
+      'Press "Send test email" and check the inbox (and the spam folder). When the test works, tick "Driver active" and Save.',
+      'Choose when customers get a code: at sign-up (email verification), when they change or reset their password, and whether they may "Log in with an email code" instead of the password.'
+    ],
+    tips: [
+      'While the driver is off, sign-up and passwords work like before, without codes, and "Forgot password" points to WhatsApp.',
+      'For the best delivery in cPanel open Email Deliverability and make sure SPF and DKIM show "Valid" for your domain.',
+      'The password is stored encrypted and is never shown again; leave the field empty to keep it.'
+    ]
+  },
+  'settings.tracking': {
+    title: 'Tracking & Ads',
+    what: 'Connect Google Analytics 4, Google Ads, Meta Pixel (Facebook & Instagram), Microsoft Clarity and, if you use it, Google Tag Manager. Paste each ID, switch the tool on and save: the website uses it within a minute. Change or switch off any tool at any time.',
+    steps: [
+      'Paste the ID of each tool (a whole code snippet also works: the ID is picked out of it) and tick "On".',
+      'Google Ads: add the Conversion ID (AW-…) and a label for each goal you track: booking, payment, enquiry, account, WhatsApp click, call click.',
+      'Keep "Ask visitors first" on: visitors see a short cookie banner and the tools load only after they press Accept.',
+      'Save, then check with the steps under "How to check that it works".'
+    ],
+    tips: [
+      'Every booking, enquiry, account and order shows where it came from (for example "Google Ads · Pre-Marriage Mumbai") in its list, and the table "Where customers come from" adds it all up.',
+      'Names, emails, phone numbers and health details are never sent to Google, Meta or Microsoft.',
+      'Use either Tag Manager or the separate boxes for a tool, not both, or visits are counted twice.',
+      'Add utm_source, utm_medium and utm_campaign to the links of your ads, posts and emails so each campaign shows by name.'
+    ]
+  },
   users: {
     title: 'Staff accounts',
-    what: 'Logins for your team. Each person gets a role that decides what they can see and do.',
+    what: 'Logins for your team. Each person gets a role that decides what they can see and do. Only the administrator sets staff emails and passwords; staff cannot change their own password.',
     steps: [
-      'Create User: name, email, role and a temporary password; ask them to change it after the first login.',
-      'Edit a user to change their role, set a new password, or untick Active when someone leaves.'
+      'Create Staff User: name, email, role and a password (press Generate for a strong one). Tick "Email the login details" to send them to the staff member (needs the Mail Driver).',
+      'Copy the password from the box that appears after saving: it is shown only then. Passwords are stored locked (hashed) and cannot be shown again; if someone forgets, set a new one.',
+      'Edit a user to change their email, role or password, or untick Active when someone leaves.'
     ],
     tips: ['Give each person the smallest role that lets them do their job. Never share one login between people.']
   },
@@ -352,7 +384,7 @@ export const COMMON_TASKS = [
   { q: 'Run an offer with a popup', a: 'Packages, Bills & Orders → Offers → Add Offer. Upload a 1080 × 1350 px offer card, choose the package and offer price if any, set the first and last day, Save. The popup appears on the website on the first day and stops by itself after the last day.' },
   { q: 'Stop the offer popup', a: 'Packages, Bills & Orders → Offers → Turn off (or set a last day). With no live offer the website shows no popup.' },
   { q: 'Add a new homepage slide', a: 'Content & Media → Hero Banners → Add Banner. Upload a 1920 × 1080 px photo, tick Live, choose Published, Save.' },
-  { q: 'Change the phone, WhatsApp number or email', a: 'Settings & Gateway → Website Contact & Display → edit → Save. All pages update automatically.' },
+  { q: 'Change the phone, WhatsApp number or email', a: 'Settings & Drivers → Website Contact & Display → edit → Save. All pages update automatically.' },
   { q: 'Publish a blog article', a: 'Content & Media → Blog → New Article (or Edit a draft) → switch Published on → Save.' },
   { q: 'Teach the chat assistant a new answer', a: 'Website Chat → Questions to answer → Add an answer. Or add a published FAQ in Content & Media → FAQs.' },
   { q: 'Add 400 FAQs from Excel', a: 'Content & Media → FAQs → Sample file. Fill one question per row (Category, Question, Answer; Yes in the page columns where it should also show), save as .xlsx, then Upload Excel → check the preview → Import.' },
@@ -360,8 +392,10 @@ export const COMMON_TASKS = [
   { q: 'Change the questions on the homepage', a: 'Content & Media → FAQs → Homepage questions. Add, edit, hide or reorder them with the arrows.' },
   { q: 'Approve a customer story', a: 'Click the bell (or Content & Media → Client Stories → Waiting for approval) → read it, Edit if needed → Approve & publish. The website shows only the first and last letters of the name.' },
   { q: 'Block a holiday or leave', a: 'Appointments → Blocked Time → add the dates for one practitioner or everyone.' },
-  { q: 'Turn on online payments', a: 'Settings & Gateway → Payment Driver. Follow the steps in the help box there; test with Test keys first.' },
-  { q: 'Give a new team member access', a: 'Staff & Audit Logs → Staff Accounts → Create User, choose their role, share the temporary password privately.' },
+  { q: 'Turn on online payments', a: 'Settings & Drivers → Payment Driver. Follow the steps in the help box there; test with Test keys first.' },
+  { q: 'Send email codes at sign-up (OTP)', a: 'Settings & Drivers → Mail Driver. Choose the provider (cPanel domain email, Gmail…), enter the email and its password, press Send test email, then tick Driver active and Save.' },
+  { q: 'Give a new team member access', a: 'Staff & Audit Logs → Staff Accounts → Create Staff User, choose their role and a password, and tick "Email the login details" (or share the password privately). Only you can change it later.' },
+  { q: 'A staff member forgot the password', a: 'Staff & Audit Logs → Staff Accounts → Edit → type or Generate a new password → Save. Copy it from the box that appears, or tick "Email the login details".' },
   { q: 'See what a customer did on the website', a: 'Packages, Bills & Orders → Customers → Activity on their row.' },
   { q: 'Check that no image is broken', a: 'On the server run npm run content:check. In the admin, a red "Image missing" box marks any broken image.' }
 ];

@@ -15,7 +15,7 @@
   var VIDEO_SRC = 'image/gif/SPOUZY_Teddy_Hug_Loader_1s.webm';
   var TEDDY_ICON = 'image/gif/spouzy-teddy-hug-icon.webp';
   var TEDDY_LARGE = 'image/gif/spouzy-teddy-hug-large.webp';
-  var LOGO_SRC = 'image/spouzy.png';
+  var LOGO_SRC = 'image/spouzy.png?v=20261128';
   var SEEN_KEY = 'spouzy_intro_seen';
   var STAMP_KEY = 'spouzy_last_visit_at';
   var VISIT_GAP_MS = 30 * 60 * 1000;

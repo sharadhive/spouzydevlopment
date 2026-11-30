@@ -64,6 +64,7 @@ router.post(['/', '/book'], submissionLimiter, async (req, res) => {
     });
 
     const { appointment, practitioner, service, payment } = result;
+    await require('../services/tracking.service').recordSource('appointment', appointment.id, req);
     if (customer) {
       await activityService.record(customer.id, 'booking', {
         req,
