@@ -9,7 +9,7 @@
   'use strict';
 
   const API = '/api';
-  const LOGO = 'image/spouzy-logo-bill.webp?v=20261205';
+  const LOGO = 'image/spouzy-logo-bill.webp?v=20261221';
   const params = new URLSearchParams(window.location.search);
   const id = parseInt(params.get('id'), 10) || 0;
   const staff = params.get('staff') === '1';

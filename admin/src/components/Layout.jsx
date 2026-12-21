@@ -100,7 +100,7 @@ export default function Layout() {
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) closePeek(); }}
       >
         <div className="sp-sidebar-brand">
-          <img src="/image/spouzy.png?v=20261205" alt="SPOUZY" />
+          <img src="/image/spouzy.png?v=20261221" alt="SPOUZY" />
           <div className="sp-brand-text">
             <h1>SPOUZY</h1>
             <span>MANAGEMENT CONSOLE</span>

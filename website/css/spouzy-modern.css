@@ -498,7 +498,9 @@ main.guide-page,
 }
 
 .sp-brand-logo {
-  height: 62px;
+  /* Copper logo (Dec 2026) is wider than the old one: 54px tall keeps the same width (about 182px),
+     so the menu still fits on one line */
+  height: 54px;
   width: auto;
   display: block;
   transition: none;
@@ -2624,7 +2626,7 @@ html, body {
     padding: 10px 14px;
   }
   .sp-brand-logo {
-    height: 48px;
+    height: 42px;
   }
   .sp-brand-pill {
     display: none;
