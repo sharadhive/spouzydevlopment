@@ -6,6 +6,10 @@ const cron = require('node-cron');
 
 async function startServer() {
   try {
+    if (!process.env.NODE_ENV) {
+      console.warn('[Server] NODE_ENV is not set. On the live server set NODE_ENV=production (cPanel: Setup Node.js App → Environment variables).');
+    }
+
     // 1. Authenticate database connection
     console.log(`[Database] Connecting to ${config.db.host}:${config.db.port}/${config.db.name}...`);
     await sequelize.authenticate();

@@ -161,7 +161,12 @@
     }
     return false;
   }
-  function adsHere() { return !!cfg && (cfg.adsOnPrivate !== false || !isPrivatePage()); }
+  // Pages about sensitive services (medical and sexual health, harassment): advertising tools
+  // (Google Ads, Meta Pixel, Tag Manager) never load here, as the Privacy Policy promises (section 10).
+  // Their conversions wait for the next ordinary page. Add a page name here to protect it too.
+  var SENSITIVE_PAGES = ['intimate-health-care', 'womens-mens-health-clinic', 'doctor-consultation', 'treatment', 'posh-harassment-support'];
+  function isSensitivePage() { return SENSITIVE_PAGES.indexOf(PAGE.replace(/\.html?$/, '')) !== -1; }
+  function adsHere() { return !!cfg && !isSensitivePage() && (cfg.adsOnPrivate !== false || !isPrivatePage()); }
 
   var MASK_SEL = '#spChat, .sp-chat, .sp-sc-panel, form, input, textarea, select, [data-private], .sp-account, .sp-modal, .sp-code-input';
   function maskIn(root) {

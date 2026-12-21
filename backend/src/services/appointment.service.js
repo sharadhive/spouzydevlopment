@@ -71,6 +71,16 @@ class AppointmentService {
     if (input.userId) {
       await verificationService.assertNoActiveBooking({ userId: input.userId, email: str(input.clientEmail).toLowerCase() });
       if (bookingType === 'free') freeFromToday = !!(await verificationService.benefitFor(input.userId)).active;
+    } else if (bookingType === 'free' && str(input.clientEmail)) {
+      // Guests (only when the admin allows booking without an account): one free consultation at a time per email
+      const active = await verificationService.activeBookingFor({ email: str(input.clientEmail).toLowerCase() });
+      if (active) {
+        const e = new Error(`This email already has a consultation booked on ${active.date_text} at ${active.start_time} (${active.reference_no}). ` +
+          'You can book your next free consultation after this one has taken place. To change the date, please contact us.');
+        e.status = 409;
+        e.publicCode = 'ACTIVE_BOOKING';
+        throw e;
+      }
     }
     const window = schedulingService.getBookingWindow(bookingType, { freeFromToday });
     if (date < window.today) {

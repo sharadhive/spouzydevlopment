@@ -84,7 +84,9 @@
 
     const email = (settings.support_email || '').trim();
     if (email && /@/.test(email)) {
-      document.querySelectorAll('a[href^="mailto:"]').forEach(a => {
+      // Only the general support links follow this setting. Links marked data-sp-keep-contact
+      // (the Grievance Officer and privacy contact) always keep their own address.
+      document.querySelectorAll('a[href^="mailto:"]:not([data-sp-keep-contact])').forEach(a => {
         const wasEmailText = /@/.test(a.textContent);
         a.href = 'mailto:' + email;
         if (wasEmailText) a.textContent = email;

@@ -359,8 +359,9 @@ class PaymentService {
       } catch (e) {
         isValid = false;
       }
-    } else if (!config.isProd && (gatewayPaymentId.startsWith('mock_') || !secret)) {
-      // Local development / tests only: allow mock confirmation without real keys
+    } else if (['development', 'test'].includes(process.env.NODE_ENV) && (gatewayPaymentId.startsWith('mock_') || !secret)) {
+      // Local development / tests only: allow mock confirmation without real keys.
+      // NODE_ENV must say so explicitly, so a live server where NODE_ENV was forgotten never accepts mock payments.
       isValid = true;
     }
 

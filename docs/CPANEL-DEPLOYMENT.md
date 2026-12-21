@@ -156,16 +156,21 @@ Then upload the new `admin/dist/` and restart the app.
 
 ---
 
-## 7. Release expired payment holds (cron job)
+## 7. Background jobs (cron job)
 
-The app releases unpaid 15-minute holds every 2 minutes while it runs. Add a cron job as a backup, because
-Passenger may put an idle app to sleep:
+While it is awake, the app runs its background jobs on timers: releasing unpaid 15-minute holds,
+Secure Chat waiting messages and "client waiting" emails, deleting expired Secure Chat photos and videos,
+the yearly ex-servicemen reminders and removing old email codes. Passenger puts an idle app to sleep and
+these timers stop, so add one cron job that runs them all:
 
 cPanel → **Cron Jobs** → every 5 minutes (`*/5 * * * *`):
 
 ```bash
-cd /home/cpaneluser/spouzy && /home/cpaneluser/nodevenv/spouzy/20/bin/node backend/src/jobs/holdCleanup.job.js >/dev/null 2>&1
+cd /home/cpaneluser/spouzy && /home/cpaneluser/nodevenv/spouzy/20/bin/node backend/src/jobs/run-scheduled.js >/dev/null 2>&1
 ```
+
+Every job is safe to run again at any time; each one only acts on what is due. (This replaces the older
+cron line that ran `holdCleanup.job.js` alone; if you already added that one, swap it for this.)
 
 Adjust the Node path to the one shown in **Setup Node.js App**.
 

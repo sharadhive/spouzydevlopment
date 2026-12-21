@@ -38,14 +38,19 @@ app.use(cors({
   credentials: true
 }));
 
-// Body parsers with raw body buffer for webhook signature validation
-app.use(express.json({
-  limit: '20mb',
+// Body parsers with raw body buffer for webhook signature validation.
+// Staff screens (/api/admin) may send large articles and lists, so they keep a 20 MB limit;
+// public forms and APIs only ever send small JSON, so 1 MB is plenty and protects the server.
+// (File uploads are multipart and have their own limits in the upload middleware.)
+const jsonBody = (limit) => express.json({
+  limit,
   verify: (req, res, buf) => {
     req.rawBody = buf;
   }
-}));
-app.use(express.urlencoded({ extended: true, limit: '20mb' }));
+});
+app.use('/api/admin', jsonBody('20mb'), express.urlencoded({ extended: true, limit: '20mb' }));
+app.use(jsonBody('1mb'));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
 // Keep the admin console and the API out of search results (ISS-14)
 app.use(['/admin', '/api'], (req, res, next) => {
@@ -105,6 +110,15 @@ if (fs.existsSync(websitePath)) {
   app.get('/webinars-and-training', seo.eventPage(websitePath));
   // SPOUZY Secure Chat apps (client and team): strict browser security rules, no outside scripts,
   // no search listing, and the pages may only be shown inside SPOUZY's own website.
+  // Basic browser protection for every public page: no plug-ins, no <base> tag tricks, and only SPOUZY
+  // itself may show the pages inside a frame. Scripts and styles are not restricted here, so analytics,
+  // payments and fonts keep working. (Secure Chat replaces this with its own stricter rules below.)
+  app.use((req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      res.set('Content-Security-Policy', "object-src 'none'; base-uri 'self'; frame-ancestors 'self'");
+    }
+    next();
+  });
   app.use(['/secure-chat', '/team-chat'], (req, res, next) => {
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(secure-chat|team-chat)(\.htm)?$/.test(req.originalUrl.split('?')[0])) {
       res.set({

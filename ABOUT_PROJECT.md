@@ -2,7 +2,7 @@
 
 > **Audience**: Project Owners & Stakeholders (plain English summaries) and Software Engineers (technical architecture, file links, and routing inventories).  
 > **Source Workspace**: `D:\DOWNLOADS\spouzynew25`  
-> **Documentation Date**: November 2026
+> **Documentation Date**: November 2026 (updated 21 December 2026)
 
 ---
 
@@ -16,8 +16,18 @@ The platform combines three interconnected systems:
 2. **The Client Portal**: A private area where clients register or log in, browse therapy packages, maintain a shopping cart, review their scheduled appointments, view official invoices/bills, and interact with an automated confidential AI assistant.
 3. **The Staff Admin Management Console**: A role-restricted single-page application (SPA) where operations staff, clinical directors, and content editors manage client leads, schedule practitioners, review doctor/counsellor applications with certificate validation, publish educational articles, manage promotions, and configure payment gateways.
 
+### Added since the first version of this document (December 2026)
+- **SPOUZY Secure Chat**: the website's own encrypted chat. Clients use `/secure-chat` (the chat button on every page); counsellors reply in the installable team app at `/team-chat`. A care assistant greets clients, asks pre-counselling questions, answers booking and bill questions from the client's own account and can book appointments in the chat. Photos and videos are encrypted, stripped of hidden location data and removed after delivery or 7 days. Code: [backend/src/services/securechat/](backend/src/services/securechat/), [website/js/securechat/](website/js/securechat/).
+- **Webinars & Trainings**: online and in-person events with banners, capacity, free or paid, draft/publish/cancel/archive, and a right-side announcement popup. Public page `/webinars-and-training`; admin **Webinars & Trainings**.
+- **Student & ex-servicemen benefit**: customers upload an ID; once approved they can book the free consultation from today instead of 2 months ahead. Admin **Student & Ex-servicemen IDs**, with yearly reminders for ex-servicemen.
+- **Mail Driver**: SMTP settings in the admin for sign-up, log-in and password-reset codes, and staff login emails.
+- **Tracking & Ads**: Google Analytics 4, Google Ads, Meta Pixel, Microsoft Clarity and Google Tag Manager, loaded only after the visitor accepts the cookie banner. Ad tools never load on the health and harassment-support pages. Lead sources are recorded for enquiries, bookings, accounts and orders.
+- **Search addresses**: clean page addresses, 301 redirects for renamed pages, `robots.txt`, `sitemap.xml`, canonical tags and `noindex` on personal pages.
+- **Analytics dashboard**: revenue, bookings, busiest days and times, show-up rate, top services, lead sources and chat questions.
+- **Admin Guide**: a searchable help manual inside the admin panel, plus a "How this works" box on every page.
+
 ### User Roles & Capabilities
-The system enforces five distinct roles defined in [backend/src/config/permissions.js](backend/src/config/permissions.js):
+The system enforces six roles defined in [backend/src/config/permissions.js](backend/src/config/permissions.js):
 
 | Role Slug | Display Label | Target User | Key Capabilities |
 | :--- | :--- | :--- | :--- |
@@ -25,10 +35,11 @@ The system enforces five distinct roles defined in [backend/src/config/permissio
 | `operations_staff` | **Operations Staff** | Front Desk & Clinic Coordinators | Manages client enquiries CRM, reviews submitted career applications, monitors appointment bookings, views practitioner calendars, handles customer package orders, and views active offers. |
 | `clinical_director` | **Clinical Director** | Chief Medical Officer / Lead Psychologist | Oversees clinical governance: verifies and approves doctor/counsellor onboarding applications (including medical council certificates and qualifications), manages practitioner schedules and time-off blocks, reviews clinical blog posts, and moderates patient stories and FAQs. |
 | `content_editor` | **Content Editor** | Marketing & Communications Staff | Edits public website copy, manages hero banners, configures relationship tips, writes and publishes blog articles, manages media asset uploads, reviews submitted FAQs/testimonials, and creates promotional offer cards. |
+| `chat_counsellor` | **Secure Chat Counsellor** | Counsellors and care staff on chat duty | SPOUZY Secure Chat team app only (`/team-chat`): reply to clients and see their chat history and details. |
 | `customer` | **Customer** | Clients & Patients | Self-service portal access: books and pays for clinical consultations, buys multi-session packages, manages cart items, views approved billing invoices, tracks appointment statuses, and chats with the confidential automated assistant. |
 
 ### Core Client Journeys Available Today
-1. **Private Consultation Booking**: Visitors explore clinical specialities, choose an in-person clinic (Mumbai, Pune, Delhi, Bengaluru) or teleconsultation (video/phone), select a qualified practitioner, reserve a live slot (held temporarily for 10 minutes), and complete payment via Razorpay.
+1. **Private Consultation Booking**: Visitors explore clinical specialities, choose an in-person clinic (Mumbai, Pune) or teleconsultation (video/phone), select a qualified practitioner, reserve a live slot (held temporarily for 15 minutes), and complete payment via Razorpay.
 2. **Direct Healthcare & Counselling Package Purchases**: Clients browse bundled treatment programs (e.g., pre-marital couples assessments, psychosexual therapy), add them to cart, apply promotional offers, and complete checkout.
 3. **Clinical Practitioner Onboarding**: Licensed doctors and certified psychologists apply to join the PSG clinical wing by submitting their educational degrees, state medical council registration numbers, ID proofs, and digital signatures.
 4. **General & Discretion Inquiries**: Prospective clients submit confidential inquiries from any page, which route immediately into the staff CRM desk with tracking reference numbers (`ENQ-YYYYMMDD-XXXX`).
@@ -42,60 +53,62 @@ The public website is served by the Node.js Express server from the [website/](w
 
 ### Public Routes and Pages
 
-| URL / File Path | Page Purpose | Access Level | Main Actions & Interactions | Implementation Source File |
+| URL | Page Purpose | Access Level | Main Actions & Interactions | Implementation Source File |
 | :--- | :--- | :--- | :--- | :--- |
-| `/` or `/index.htm` | Homepage & Service Directory | Public | Hero banner carousel, animated navbar with logo-teddy flip, service tiles, testimonials carousel presented by pink & blue mascots, live tips widget, quick contact modal, chat assistant trigger | [website/index.htm](website/index.htm) |
-| `/book-appoinment.htm` | Consultation Booking Engine | Public / Client | Multi-step booking wizard: service selection, practitioner choice, real-time date/slot availability check, guest or client checkout, Razorpay payment popup | [website/book-appoinment.htm](website/book-appoinment.htm) |
-| `/appointment.htm` | Booking Wizard (Legacy Alias) | Public / Client | Mirror of the consultation booking wizard for backward-compatible marketing URLs | [website/appointment.htm](website/appointment.htm) |
-| `/packages.htm` | Multi-Session Packages Catalog | Public / Client | Browse therapy bundles, compare session counts and savings, add packages to cart, view active promotional badges | [website/packages.htm](website/packages.htm) |
-| `/cart.htm` | Client Shopping Cart & Checkout | Public / Client | Review package quantities, calculate total and offer discounts, proceed to secure checkout | [website/cart.htm](website/cart.htm) |
-| `/account.htm` | Customer Account Dashboard | Authenticated Client | View active bookings, order history, package allowances, profile details, and download issued bills | [website/account.htm](website/account.htm) |
-| `/register.htm` | Customer Login Portal | Public | Email and password login for registered clients with redirect to pending checkout or account dashboard | [website/register.htm](website/register.htm) |
-| `/create-account.htm` | Customer Sign-Up Portal | Public | Registration form (name, email, phone, password) creating customer user records with instant session creation | [website/create-account.htm](website/create-account.htm) |
-| `/invoice.htm` | Official Bill & Tax Invoice View | Client or Staff | Printable A4 invoice rendering with financial year number, GST breakdown, QR/payment status, and staff preview watermark | [website/invoice.htm](website/invoice.htm) |
-| `/contactus.htm` | Contact & Clinic Locations | Public | Comprehensive inquiry form, clinic addresses (Mumbai, Pune, Delhi, Bengaluru), direct telephone and WhatsApp links | [website/contactus.htm](website/contactus.htm) |
-| `/careers.htm` | Careers Desk & Openings | Public | Dynamic job listings fetched from API, role details, resume upload modal, application submission | [website/careers.htm](website/careers.htm) |
-| `/join-doctor.htm` | Doctor Credentialing Portal | Medical Practitioners | Multi-step medical application: MBBS/MD details, Medical Council registration, document uploads, digital canvas signature | [website/join-doctor.htm](website/join-doctor.htm) |
-| `/join-counsellor.htm` | Counsellor Credentialing Portal | Mental Health Professionals | Multi-step psychology/counselling application: Master's/RCI details, certificate uploads, consultation mode preferences | [website/join-counsellor.htm](website/join-counsellor.htm) |
-| `/faq.htm` | Knowledge Base & Ask Question | Public | Categorized accordion FAQs loaded from database; visitor question submission form with consent flags | [website/faq.htm](website/faq.htm) |
-| `/blog.htm` | Clinical & Relationship Blog | Public | Article feed, category filtering, reading view with medical disclaimers | [website/blog.htm](website/blog.htm) |
-| `/testimonials-policy.htm` | Client Stories & Submissions | Public | Moderated testimonials display; anonymous patient story submission form | [website/testimonials-policy.htm](website/testimonials-policy.htm) |
-| `/pre-marriage.htm` | Pre-Marriage Clinical Wing | Public | Service guide on couples compatibility, medical screenings, and communication readiness | [website/pre-marriage.htm](website/pre-marriage.htm) |
-| `/post-marriage.htm` | Post-Marriage Therapy | Public | Clinical guidance on intimacy hurdles, conflict resolution, and family integration | [website/post-marriage.htm](website/post-marriage.htm) |
-| `/intimate-health.htm` | Intimate Health & Medical Clinic | Public | Information on confidential psychosexual medicine, dysfunctions, and private doctor visits | [website/intimate-health.htm](website/intimate-health.htm) |
-| `/intimate-aesthetics-treatment.htm` | Intimate Aesthetics & Dermatology | Public | Clinical dermatology, pelvic floor wellness, and cosmetic intimate procedures | [website/intimate-aesthetics-treatment.htm](website/intimate-aesthetics-treatment.htm) |
-| `/divorce-mediation.htm` | Amicable Divorce Mediation | Public | Alternative dispute resolution, child custody frameworks, and financial asset division guidance | [website/divorce-mediation.htm](website/divorce-mediation.htm) |
-| `/relationships.htm` | Relationship Advisory | Public | General couples therapy, emotional reconnecting, and infidelity recovery services | [website/relationships.htm](website/relationships.htm) |
-| `/counselling.htm` | Individual Counselling Desk | Public | Individual psychological therapy, stress, depression, and personal anxiety consultations | [website/counselling.htm](website/counselling.htm) |
-| `/treatment.htm` | Treatment Protocols | Public | Overview of PSG clinical methodology, evidence-based therapies, and medical confidentiality | [website/treatment.htm](website/treatment.htm) |
-| `/coaching.htm` | Personal & Couples Coaching | Public | Goal-oriented relationship life coaching and communication workshops | [website/coaching.htm](website/coaching.htm) |
-| `/training.htm` | Institutional & Professional Training | Public | Clinical training courses, continuing medical education, and workshop bookings | [website/training.htm](website/training.htm) |
-| `/students.htm` | Student & Youth Support | Public | Subsidized, youth-focused sexual wellness and emotional counseling services | [website/students.htm](website/students.htm) |
-| `/military-families.htm` | Armed Forces & Veteran Care | Public | Dedicated relationship and separation support for defence forces personnel and families | [website/military-families.htm](website/military-families.htm) |
-| `/reconnecting-after-time-apart.htm` | Separation Recovery Desk | Public | Specialized therapy for long-distance couples and partners reuniting after separation | [website/reconnecting-after-time-apart.htm](website/reconnecting-after-time-apart.htm) |
-| `/before-a-shared-decision.htm` | Major Decision Counselling | Public | Neutral guided mediation before marriage, IVF, adoption, or relocation | [website/before-a-shared-decision.htm](website/before-a-shared-decision.htm) |
-| `/corporate-kamasutra.htm` | Corporate Executive Intimacy | Public | Stress reduction, burnout mitigation, and intimacy balance programs for corporate executives | [website/corporate-kamasutra.htm](website/corporate-kamasutra.htm) |
-| `/gen-z-kama-sutra.htm` | Modern Intimacy Literacy | Public | Contemporary educational relationship content for young adults | [website/gen-z-kama-sutra.htm](website/gen-z-kama-sutra.htm) |
-| `/harassment-support.htm` | Trauma & Harassment Support | Public | Discreet psychological assistance, legal mediation guidance, and crisis recovery | [website/harassment-support.htm](website/harassment-support.htm) |
-| `/about-us.htm` | About SPOUZY & PSG | Public | Organizational background, multi-disciplinary approach, clinical ethics | [website/about-us.htm](website/about-us.htm) |
-| `/about-profile.htm` | Clinical Leadership Profile | Public | Detailed professional profile of the founder and principal consultant | [website/about-profile.htm](website/about-profile.htm) |
-| `/mission.htm` | Mission Statement | Public | PSG core philosophy and commitment to family preservation | [website/mission.htm](website/mission.htm) |
-| `/vision.htm` | Vision & Future Roadmap | Public | Long-term strategy for integrated sexual and marital health in India | [website/vision.htm](website/vision.htm) |
-| `/mission-vision.htm` | Combined Mission & Vision | Public | Consolidated overview of organisational goals | [website/mission-vision.htm](website/mission-vision.htm) |
-| `/team.htm` | Clinical Faculty & Advisors | Public | Directory of consulting doctors, psychologists, advocates, and sexologists | [website/team.htm](website/team.htm) |
-| `/webinar-ebook.htm` | Webinars & E-Books | Public | Downloadable literature, guided relationship workbooks, webinar registrations | [website/webinar-ebook.htm](website/webinar-ebook.htm) |
-| `/solution-guarantee.htm` | Clinical Care Guarantee | Public | Quality assurance, practitioner standards, client satisfaction commitments | [website/solution-guarantee.htm](website/solution-guarantee.htm) |
-| `/privacy-policy.htm` | Privacy Policy | Public | Data collection standards, strict clinical non-disclosure, DPDP compliance | [website/privacy-policy.htm](website/privacy-policy.htm) |
-| `/terms.htm` | Terms of Service | Public | User terms, intellectual property, medical disclaimer, service boundaries | [website/terms.htm](website/terms.htm) |
-| `/confidentiality.htm` | Non-Disclosure & Confidentiality | Public | Doctor-patient privilege guarantee and data silo architecture | [website/confidentiality.htm](website/confidentiality.htm) |
-| `/informed-consent.htm` | Informed Medical Consent | Public | Legal consent terms for therapy, teleconsultation, and minor protection | [website/informed-consent.htm](website/informed-consent.htm) |
-| `/teleconsultation-policy.htm` | Telemedicine Guidelines | Public | Technical, connectivity, and privacy prerequisites for remote video calls | [website/teleconsultation-policy.htm](website/teleconsultation-policy.htm) |
-| `/payment-policy.htm` | Payment Terms & Gateways | Public | Disclosures on transaction processing, PCI-DSS compliance, fee structure | [website/payment-policy.htm](website/payment-policy.htm) |
-| `/refund-policy.htm` | Cancellation & Refund Policy | Public | Slot rescheduling windows, refund eligibility timelines, processing terms | [website/refund-policy.htm](website/refund-policy.htm) |
-| `/delivery-policy.htm` | Service Delivery Timelines | Public | Teleconsultation link dispatch timelines and package activation policies | [website/delivery-policy.htm](website/delivery-policy.htm) |
-| `/cookie-policy.htm` | Cookie Usage Policy | Public | Details on session cookies, security tokens, and analytics cookies | [website/cookie-policy.htm](website/cookie-policy.htm) |
-| `/grievance-redressal.htm` | Grievance Redressal Mechanism | Public | Formal escalation matrix, Grievance Officer contacts, resolution SLA | [website/grievance-redressal.htm](website/grievance-redressal.htm) |
-| `/under-construction.htm` | Feature In Progress | Public | Placeholder notice for upcoming features | [website/under-construction.htm](website/under-construction.htm) |
+| `/` | Homepage & Service Directory | Public | Hero banner carousel, animated navbar with logo-teddy flip, service tiles, testimonials carousel presented by pink & blue mascots, live tips widget, quick contact modal, chat assistant trigger | [website/index.htm](website/index.htm) |
+| `/about-profile` | Clinical Leadership Profile | Public | Detailed professional profile of the founder and principal consultant | [website/about-profile.htm](website/about-profile.htm) |
+| `/about-us` | About SPOUZY & PSG | Public | Organizational background, multi-disciplinary approach, clinical ethics | [website/about-us.htm](website/about-us.htm) |
+| `/account` | Customer Account Dashboard | Authenticated Client | View active bookings, order history, package allowances, profile details, and download issued bills | [website/account.htm](website/account.htm) |
+| `/before-a-shared-decision` | Major Decision Counselling | Public | Neutral guided mediation before marriage, IVF, adoption, or relocation | [website/before-a-shared-decision.htm](website/before-a-shared-decision.htm) |
+| `/blog` | Clinical & Relationship Blog | Public | Article feed, category filtering, reading view with medical disclaimers | [website/blog.htm](website/blog.htm) |
+| `/book-appointment` | Consultation Booking Engine | Public / Client | Multi-step booking wizard: service selection, practitioner choice, real-time date/slot availability check, guest or client checkout, Razorpay payment popup | [website/book-appointment.htm](website/book-appointment.htm) |
+| `/careers` | Careers Desk & Openings | Public | Dynamic job listings fetched from API, role details, resume upload modal, application submission | [website/careers.htm](website/careers.htm) |
+| `/cart` | Client Shopping Cart & Checkout | Public / Client | Review package quantities, calculate total and offer discounts, proceed to secure checkout | [website/cart.htm](website/cart.htm) |
+| `/coaching` | Personal & Couples Coaching | Public | Goal-oriented relationship life coaching and communication workshops | [website/coaching.htm](website/coaching.htm) |
+| `/contact` | Contact & Clinic Locations | Public | Comprehensive inquiry form, clinic addresses (Mumbai, Pune), Grievance Officer details, direct telephone and WhatsApp links | [website/contact.htm](website/contact.htm) |
+| `/counselling` | Individual Counselling Desk | Public | Individual psychological therapy, stress, depression, and personal anxiety consultations | [website/counselling.htm](website/counselling.htm) |
+| `/create-account` | Customer Sign-Up Portal | Public | Registration form (name, email, phone, password) creating customer user records with instant session creation | [website/create-account.htm](website/create-account.htm) |
+| `/delivery-policy` | Service Delivery Timelines | Public | Teleconsultation link dispatch timelines and package activation policies | [website/delivery-policy.htm](website/delivery-policy.htm) |
+| `/divorce-mediation` | Amicable Divorce Mediation | Public | Alternative dispute resolution, child custody frameworks, and financial asset division guidance | [website/divorce-mediation.htm](website/divorce-mediation.htm) |
+| `/doctor-consultation` | Doctor Consultation Online & in Mumbai | Public | Book a confidential consultation with registered doctors, counsellors and mediators at SPOUZY: online by video or phone, or in person in Mulund, Mumbai and Pune. | [website/doctor-consultation.htm](website/doctor-consultation.htm) |
+| `/faq` | Knowledge Base & Ask Question | Public | Categorized accordion FAQs loaded from database; visitor question submission form with consent flags | [website/faq.htm](website/faq.htm) |
+| `/gen-z-relationship-guide` | Gen Z Relationship Guide: Consent & Boundaries | Public | A modern guide for young people aged 18 and over on relationship communication, consent, emotional safety, healthy boundaries and digital privacy. | [website/gen-z-relationship-guide.htm](website/gen-z-relationship-guide.htm) |
+| `/gujarati-marriage-counselling` | Marriage Counselling in Gujarati (Online) | Public | Marriage, pre-marriage and family counselling in Gujarati, online from anywhere in Gujarat or abroad, or in person at our Mulund, Mumbai clinic. | [website/gujarati-marriage-counselling.htm](website/gujarati-marriage-counselling.htm) |
+| `/intimate-health-care` | Intimate Health Care & Doctor Consultation | Public | Confidential doctor consultations for intimate and physical health concerns, for men and women. Online or at our Mulund, Mumbai clinic. | [website/intimate-health-care.htm](website/intimate-health-care.htm) |
+| `/invoice` | Official Bill & Tax Invoice View | Client or Staff | Printable A4 invoice rendering with financial year number, GST breakdown, QR/payment status, and staff preview watermark | [website/invoice.htm](website/invoice.htm) |
+| `/join-counsellor` | Counsellor Credentialing Portal | Mental Health Professionals | Multi-step psychology/counselling application: Master's/RCI details, certificate uploads, consultation mode preferences | [website/join-counsellor.htm](website/join-counsellor.htm) |
+| `/join-doctor` | Doctor Credentialing Portal | Medical Practitioners | Multi-step medical application: MBBS/MD details, Medical Council registration, document uploads, digital canvas signature | [website/join-doctor.htm](website/join-doctor.htm) |
+| `/marriage-counselling-mumbai` | Marriage Counselling in Mumbai (Mulund Clinic) | Public | Confidential marriage, pre-marriage and relationship counselling at our Mulund West clinic in Mumbai. Sessions in Hindi, English, Marathi and Gujarati. | [website/marriage-counselling-mumbai.htm](website/marriage-counselling-mumbai.htm) |
+| `/marriage-counselling-pune` | Marriage Counselling in Pune (Koregaon Park) | Public | Confidential marriage, pre-marriage and relationship counselling at our Koregaon Park clinic in Pune, or online. Hindi, English, Marathi and Gujarati. | [website/marriage-counselling-pune.htm](website/marriage-counselling-pune.htm) |
+| `/marriage-counselling-thane` | Marriage Counselling near Thane | Public | Marriage and pre-marriage counselling for couples in Thane at our nearby Mulund clinic, or online. Sessions in Hindi, English, Marathi and Gujarati. | [website/marriage-counselling-thane.htm](website/marriage-counselling-thane.htm) |
+| `/marriage-counselling` | Marriage Counselling Online & in Mumbai | Public | Marriage counselling for couples facing frequent arguments, trust issues, in-law stress or distance. Confidential sessions online or at our Mulund, Mumbai clinic. | [website/marriage-counselling.htm](website/marriage-counselling.htm) |
+| `/military-families` | Armed Forces & Veteran Care | Public | Dedicated relationship and separation support for defence forces personnel and families | [website/military-families.htm](website/military-families.htm) |
+| `/mission-vision` | Combined Mission & Vision | Public | Consolidated overview of organisational goals | [website/mission-vision.htm](website/mission-vision.htm) |
+| `/mission` | Mission Statement | Public | PSG core philosophy and commitment to family preservation | [website/mission.htm](website/mission.htm) |
+| `/online-marriage-counselling` | Online Marriage Counselling in India | Public | Online marriage and pre-marriage counselling by secure video or phone across India, including Maharashtra and Gujarat, and for NRI couples. | [website/online-marriage-counselling.htm](website/online-marriage-counselling.htm) |
+| `/packages` | Multi-Session Packages Catalog | Public / Client | Browse therapy bundles, compare session counts and savings, add packages to cart, view active promotional badges | [website/packages.htm](website/packages.htm) |
+| `/posh-harassment-support` | PoSH Training & Workplace Harassment Support | Public | PoSH support for individuals and organisations: confidential counselling, Internal Committee (IC) advisory and PoSH training for employees, in Mumbai and online. | [website/posh-harassment-support.htm](website/posh-harassment-support.htm) |
+| `/pre-marriage-counselling` | Pre-Marriage Counselling Online & in Mumbai | Public | Pre-marriage (premarital) counselling for arranged and love marriages: talk through money, family, careers and expectations before the wedding. Online or in Mumbai. | [website/pre-marriage-counselling.htm](website/pre-marriage-counselling.htm) |
+| `/privacy-policy` | Privacy Policy | Public | Data collection standards, strict clinical non-disclosure, DPDP compliance | [website/privacy-policy.htm](website/privacy-policy.htm) |
+| `/reconnecting-after-time-apart` | Separation Recovery Desk | Public | Specialized therapy for long-distance couples and partners reuniting after separation | [website/reconnecting-after-time-apart.htm](website/reconnecting-after-time-apart.htm) |
+| `/refund-policy` | Cancellation & Refund Policy | Public | Slot rescheduling windows, refund eligibility timelines, processing terms | [website/refund-policy.htm](website/refund-policy.htm) |
+| `/register` | Customer Login Portal | Public | Email and password login for registered clients with redirect to pending checkout or account dashboard | [website/register.htm](website/register.htm) |
+| `/relationship-counselling` | Relationship Counselling & Guidance | Public | Relationship counselling for individuals and couples: communication, trust, boundaries and family relationships. Start alone or together, online or in Mumbai. | [website/relationship-counselling.htm](website/relationship-counselling.htm) |
+| `/secure-chat` | SPOUZY Secure Chat | Client (account) | SPOUZY Secure Chat: private, encrypted chat with SPOUZY's care team, on SPOUZY's own servers. | [website/secure-chat.htm](website/secure-chat.htm) |
+| `/students` | Student & Youth Support | Public | Subsidized, youth-focused sexual wellness and emotional counseling services | [website/students.htm](website/students.htm) |
+| `/team-chat` | SPOUZY Secure Chat Team | Approved staff | SPOUZY Secure Chat team app for approved SPOUZY counsellors and staff. | [website/team-chat.htm](website/team-chat.htm) |
+| `/team` | Clinical Faculty & Advisors | Public | Directory of consulting doctors, psychologists, advocates, and sexologists | [website/team.htm](website/team.htm) |
+| `/terms` | Terms of Service | Public | User terms, intellectual property, medical disclaimer, service boundaries | [website/terms.htm](website/terms.htm) |
+| `/training` | Institutional & Professional Training | Public | Clinical training courses, continuing medical education, and workshop bookings | [website/training.htm](website/training.htm) |
+| `/treatment` | Treatment Protocols | Public | Overview of PSG clinical methodology, evidence-based therapies, and medical confidentiality | [website/treatment.htm](website/treatment.htm) |
+| `/under-construction` | Feature In Progress | Public | Placeholder notice for upcoming features | [website/under-construction.htm](website/under-construction.htm) |
+| `/vision` | Vision & Future Roadmap | Public | Long-term strategy for integrated sexual and marital health in India | [website/vision.htm](website/vision.htm) |
+| `/webinars-and-ebooks` | Webinars & E-books on Marriage and Relationships | Public | Self-paced e-books and live webinars on pre-marriage, marriage, relationships and separation, from the SPOUZY team. | [website/webinars-and-ebooks.htm](website/webinars-and-ebooks.htm) |
+| `/webinars-and-training` | Webinars & Trainings · Live Online & In-Person Workshops | Public | Explore upcoming and past SPOUZY webinars and trainings: live online workshops and in-person seminars on pre-marriage readiness, couples communication, intimate care, and workplace PoSH leadership. | [website/webinars-and-training.htm](website/webinars-and-training.htm) |
+| `/womens-mens-health-clinic` | Women’s & Men’s Health Clinic in Mumbai | Public | Doctor-led women’s and men’s health clinic in Mulund, Mumbai: physical examinations, hormonal health assessments and treatment planning by registered doctors. | [website/womens-mens-health-clinic.htm](website/womens-mens-health-clinic.htm) |
+| `/working-couples-guide` | Working Couples Guide: Work-Life Balance | Public | A practical guide for working couples on balancing career demands, communicating under stress, workplace boundaries and time together. | [website/working-couples-guide.htm](website/working-couples-guide.htm) |
+
+**Old addresses that now redirect (301)** (defined in [backend/src/config/moved-pages.js](backend/src/config/moved-pages.js)): `/confidentiality.htm` → `/privacy-policy#confidentiality`, `/cookie-policy.htm` → `/privacy-policy#cookies`, `/teleconsultation-policy.htm` → `/terms#online-consultations`, `/informed-consent.htm` → `/terms#consent`, `/disclaimer.htm` → `/terms#medical-disclaimer`, `/payment-policy.htm` → `/refund-policy#payments`, `/solution-guarantee.htm` → `/refund-policy`, `/grievance-redressal.htm` → `/contact#grievance`, `/testimonials-policy.htm` → `//`, `/gen-z-kama-sutra.htm` → `/gen-z-relationship-guide`, `/corporate-kamasutra.htm` → `/working-couples-guide`, `/intimate-aesthetics-treatment.htm` → `/womens-mens-health-clinic`, `/post-marriage.htm` → `/marriage-counselling`, `/pre-marriage.htm` → `/pre-marriage-counselling`, `/relationships.htm` → `/relationship-counselling`, `/intimate-health.htm` → `/intimate-health-care`, `/appointment.htm` → `/doctor-consultation`, `/book-appointment.htm` → `/book-appointment`, `/harassment-support.htm` → `/posh-harassment-support`, `/contact.htm` → `/contact`, `/webinar-ebook.htm` → `/webinars-and-ebooks`, `/index.html` → `//`. Pages are served at clean addresses without `.htm`.
 
 ### Homepage Sections vs Standalone Pages
 The homepage ([website/index.htm](website/index.htm)) is an integrated portal that pulls dynamic content from the database via [website/js/spouzy-content.js](website/js/spouzy-content.js) while maintaining fallback HTML:
@@ -145,7 +158,7 @@ The homepage ([website/index.htm](website/index.htm)) is an integrated portal th
 - **Storage Subsystem**: Multer 1.4.5 handling multipart form data. Files are routed into:
   - `backend/storage/uploads/public/` (served at `/media/public/*` for public images).
   - `backend/storage/uploads/private/` (served only via authenticated staff routes at `/api/media/private/:id` for medical certificates and candidate resumes).
-- **Scheduled Background Jobs**: `node-cron` 3.0.3 running in [backend/src/server.js](backend/src/server.js) executing [backend/src/jobs/holdCleanup.job.js](backend/src/jobs/holdCleanup.job.js) every 2 minutes to release expired appointment reservation holds.
+- **Scheduled Background Jobs**: `node-cron` timers in [backend/src/server.js](backend/src/server.js): release expired payment holds (every 2 minutes), Secure Chat waiting messages, "client waiting" emails and expired photo/video removal, the daily ex-servicemen reminder, and nightly removal of old email codes. Because cPanel puts an idle app to sleep, [backend/src/jobs/run-scheduled.js](backend/src/jobs/run-scheduled.js) runs all of them once from a cPanel cron job (see [docs/CPANEL-DEPLOYMENT.md](docs/CPANEL-DEPLOYMENT.md), section 7).
 
 ### Core API Endpoints Inventory
 
@@ -225,7 +238,7 @@ The database is managed via Sequelize migrations located in [backend/src/migrati
 ### Flow 1: Lead Inquiry Submission & CRM Processing
 ```mermaid
 flowchart TD
-    A["Visitor on contactus.htm or Quick Form"] -->|"Submits form"| B["spouzy-modern.js / spouzy-api.js"]
+    A["Visitor on contact.htm or Quick Form"] -->|"Submits form"| B["spouzy-modern.js / spouzy-api.js"]
     B -->|"POST /api/enquiries"| C["enquiry.service.js"]
     C -->|"Generate reference ENQ-YYYYMMDD-XXXX"| D[("enquiries table")]
     C -->|"Create alert"| E[("notifications table")]
@@ -235,7 +248,7 @@ flowchart TD
     G -->|"POST /api/admin/enquiries/:id/notes"| I[("enquiry_notes table")]
 ```
 
-1. **User Action**: A prospective client fills out their name, contact info, preferred clinic (e.g. Mumbai), and message on [website/contactus.htm](website/contactus.htm) or the homepage drawer.
+1. **User Action**: A prospective client fills out their name, contact info, preferred clinic (e.g. Mumbai), and message on [website/contact.htm](website/contact.htm) or the homepage drawer.
 2. **Client Handling**: [website/js/spouzy-modern.js](website/js/spouzy-modern.js) validates inputs and calls `SpouzyApi.submitEnquiry` in [website/js/spouzy-api.js](website/js/spouzy-api.js).
 3. **Backend Processing**: `POST /api/enquiries` is handled by [backend/src/services/enquiry.service.js](backend/src/services/enquiry.service.js), which stores the record with a unique reference number (`ENQ-YYYYMMDD-XXXX`) and creates an in-app notification.
 4. **Outcome**: The visitor sees a reassuring confirmation modal with their tracking reference. Staff view the record in [admin/src/pages/EnquiriesPage.jsx](admin/src/pages/EnquiriesPage.jsx), add internal notes, and can export leads to CSV.
@@ -265,10 +278,10 @@ flowchart TD
 ### Flow 3: Appointment Booking, Slot Holding & Payment
 ```mermaid
 flowchart TD
-    A["Client on book-appoinment.htm"] -->|"Selects Service & Practitioner"| B["GET /api/scheduling/availability"]
+    A["Client on book-appointment.htm"] -->|"Selects Service & Practitioner"| B["GET /api/scheduling/availability"]
     B -->|"Returns available 30/60m time slots"| C["Client picks date & time"]
     C -->|"POST /api/appointments/book"| D["appointment.service.js creates HOLD status"]
-    D -->|"Cron holdCleanup releases after 10 mins if unpaid"| E[("appointments table")]
+    D -->|"Cron holdCleanup releases after 15 mins if unpaid"| E[("appointments table")]
     D -->|"POST /api/payments/create-order"| F["payment.service.js calls Razorpay API"]
     F --> G["Razorpay Checkout Modal opens on page"]
     G -->|"Client pays via UPI/Card/Netbanking"| H["POST /api/payments/verify"]
@@ -277,9 +290,9 @@ flowchart TD
     I --> K["Client sees instant confirmed booking screen with reference"]
 ```
 
-1. **User Action**: A client visits [website/book-appoinment.htm](website/book-appoinment.htm), selects *Intimate Healthcare*, picks a doctor, views open calendar dates, and selects a 30-minute video slot.
+1. **User Action**: A client visits [website/book-appointment.htm](website/book-appointment.htm), selects *Intimate Healthcare*, picks a doctor, views open calendar dates, and selects a 30-minute video slot.
 2. **Live Availability Check**: [website/js/spouzy-api.js](website/js/spouzy-api.js) queries `GET /api/scheduling/availability`. The server calculates available slots by cross-referencing practitioner schedules, existing appointments, and blocked intervals.
-3. **Slot Reservation**: `POST /api/appointments/book` creates an `Appointment` in `hold` status with a 10-minute expiry (`hold_expires_at`).
+3. **Slot Reservation**: `POST /api/appointments/book` creates an `Appointment` in `hold` status with a 15-minute expiry (`hold_expires_at`).
 4. **Payment Processing**: If Razorpay is enabled, `POST /api/payments/create-order` creates a Razorpay gateway order. The Razorpay modal opens in the client's browser.
 5. **Verification & Invoice Generation**: On payment success, `POST /api/payments/verify` validates the HMAC-SHA256 signature. The appointment updates to `confirmed` with `payment_status = 'paid'`, and [backend/src/services/billing.service.js](backend/src/services/billing.service.js) automatically writes an `Invoice` record.
 
@@ -429,10 +442,10 @@ All commands run using standard `npm` from the repository root:
 ## 8. Implementation Status and Unknowns
 
 ### Verified as End-to-End Functional
-- **Client Lead Inquiries**: Public submission on [website/contactus.htm](website/contactus.htm) → validation → MySQL database storage → real-time staff notification → staff CRM management in [admin/src/pages/EnquiriesPage.jsx](admin/src/pages/EnquiriesPage.jsx) → CSV export.
+- **Client Lead Inquiries**: Public submission on [website/contact.htm](website/contact.htm) → validation → MySQL database storage → real-time staff notification → staff CRM management in [admin/src/pages/EnquiriesPage.jsx](admin/src/pages/EnquiriesPage.jsx) → CSV export.
 - **Clinical & Career Onboarding**: Multi-part document upload and digital canvas signature → private filesystem storage → staff credentialing desk with secure certificate viewing in [admin/src/pages/ClinicalPage.jsx](admin/src/pages/ClinicalPage.jsx).
-- **Appointment Reservation & Calendar Engine**: Real-time slot availability check → 10-minute temporary hold → cron cleanup job ([backend/src/jobs/holdCleanup.job.js](backend/src/jobs/holdCleanup.job.js)) releasing expired holds.
-- **Role-Based Access Control (RBAC)**: Strict permission checking across 5 roles, verified both at React route guards and backend API endpoints with normalized permission slugs.
+- **Appointment Reservation & Calendar Engine**: Real-time slot availability check → 15-minute temporary hold → cron cleanup job ([backend/src/jobs/holdCleanup.job.js](backend/src/jobs/holdCleanup.job.js)) releasing expired holds.
+- **Role-Based Access Control (RBAC)**: Strict permission checking across 6 roles, verified both at React route guards and backend API endpoints with normalized permission slugs.
 - **Content Management System (CMS)**: Staff updating banners, tips, FAQs, and homepage text in admin → instantaneous dynamic rendering on public pages via [website/js/spouzy-content.js](website/js/spouzy-content.js).
 - **Automated Bill & Invoice Generation**: Automatic generation of sequential financial year invoices (`SPZ/2026-27/XXXX`) on payment with A4 printable view at [website/invoice.htm](website/invoice.htm).
 - **Interactive Mascot Homepage Presentation**: Pink and blue teddy mascots presenting the testimonial card across desktop, tablet, and mobile breakpoints without layout shift or horizontal scroll.
@@ -442,6 +455,6 @@ All commands run using standard `npm` from the repository root:
   - *Current Status*: Fully wired in code (order creation, signature validation, webhook handling). In local development or fresh deployments where live gateway keys have not been configured, the checkout gracefully displays *"Online payment coming soon"* and marks appointment reservations as unpaid/pending.
   - *Live Verification Requirement*: Requires real Razorpay merchant API keys entered into Admin → Settings.
 - **Outbound Email & SMS Dispatch**:
-  - *Current Status*: When an inquiry or booking is received, alerts are written to the database `notifications` table and displayed in the staff notification bell. The codebase relies on database-driven alerts; an external SMTP/transactional email provider (e.g. SendGrid or AWS SES) or SMS gateway is not yet wired to an external transport daemon in `notification.service.js`.
+  - *Current Status*: A built-in SMTP mail driver (Admin → Settings & Drivers → Mail Driver) sends 6-digit codes (sign-up, log-in with a code, password reset), staff login details, Secure Chat team approvals and "client waiting" alerts. Booking and payment confirmation emails to customers, and SMS, are not sent yet; staff see bookings and enquiries in the notification bell.
 - **cPanel / Production Reverse Proxy Environment**:
   - *Current Status*: Documented in [docs/CPANEL-DEPLOYMENT.md](docs/CPANEL-DEPLOYMENT.md) and supported by `trust proxy` configuration in [backend/src/app.js](backend/src/app.js). Live behavior in production depends on Passenger / LiteSpeed server settings on the hosting server.

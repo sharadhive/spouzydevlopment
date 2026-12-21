@@ -146,7 +146,7 @@ export default function TrackingPanel() {
         <div className="sp-card" style={{ padding: '14px 16px', marginBottom: '14px', background: '#FFFAF6' }}>
           <label style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', fontSize: '13.5px' }}>
             <input type="checkbox" checked={form.consent_required} onChange={(e) => set('consent_required', e.target.checked)} style={{ marginTop: '3px' }} />
-            <span><strong>Ask visitors first (cookie banner).</strong> Recommended: India's privacy law (DPDP Act) expects consent. The tools load only after a visitor presses Accept. A "Cookie settings" link in the footer lets them change their choice.</span>
+            <span><strong>Ask visitors first (cookie banner).</strong> Keep this on: the Privacy Policy promises that analytics run only after a visitor presses Accept, and India's privacy law (DPDP Act) expects consent. A "Cookie settings" link in the footer lets them change their choice. Ad tools (Google Ads, Meta Pixel, Tag Manager) never load on the health and harassment-support pages.</span>
           </label>
         </div>
 

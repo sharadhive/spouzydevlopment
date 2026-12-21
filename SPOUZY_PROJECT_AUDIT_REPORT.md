@@ -7,6 +7,8 @@
 **Scope of Review:** Full-Stack Architecture, Public Website, Admin Panel, Backend APIs, Technical SEO, Content Credibility (E-E-A-T), GEO/AEO Discoverability, Mobile Performance, and Analytics.  
 **Mode:** Professional Technical Audit & Strategic Assessment
 
+> **Note (21 December 2026):** this report is a snapshot from 25 November 2026. Many of its findings have since been fixed (robots.txt, sitemap, canonical tags, Open Graph tags, structured data, analytics, `noindex` on the admin and personal pages, the privacy policy and Grievance Officer details). Check the code before acting on any item below.
+
 ---
 
 ## A. EXECUTIVE VERDICT
