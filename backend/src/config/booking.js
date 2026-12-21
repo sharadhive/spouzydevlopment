@@ -30,8 +30,6 @@ const MODE_MAP = {
   phone: { consultation_mode: 'phone', clinic_location: null },
   mumbai: { consultation_mode: 'in-person', clinic_location: 'mumbai' },
   pune: { consultation_mode: 'in-person', clinic_location: 'pune' },
-  delhi: { consultation_mode: 'in-person', clinic_location: 'delhi' },
-  bengaluru: { consultation_mode: 'in-person', clinic_location: 'bengaluru' },
   'in-person': { consultation_mode: 'in-person', clinic_location: null }
 };
 

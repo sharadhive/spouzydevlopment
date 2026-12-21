@@ -19,32 +19,24 @@ export const GUIDES = {
   },
   contentHub: {
     title: 'Content Hub',
-    what: 'A summary of the website content: banners, tips, blog articles, FAQs and visitor questions waiting for an answer.',
+    what: 'A summary of the website content: tips, blog articles, FAQs and visitor questions waiting for an answer.',
     steps: ['Use the shortcuts to jump to the item you want to edit in Content & Media.'],
     tips: []
   },
-  'content.banners': {
-    title: 'Hero Banners',
-    what: 'The large slides at the top of the homepage. Only slides that are Live and Published appear, in the order shown.',
+  events: {
+    title: 'Webinars & Trainings',
+    what: 'Manage public webinars and training workshops (both online live sessions and offline in-person venues), upload banners, control draft/publish/cancel/archive status, and schedule right-side website announcement popups.',
     steps: [
-      'Click "Add Banner", fill in the headline, second line, description and button text and link.',
-      'Upload a desktop image (1920 × 1080 px) and, if you like, a separate phone image (1080 × 1620 px).',
-      'Set the Order number (lower shows first), set Status to Published and tick Active, then Save.',
-      'Use Show/Hide to take a slide off the website without deleting it, and Copy to start a new slide from an existing one.'
+      'Click "Add Event" to create a Webinar or Training in Online or Offline / In-Person mode.',
+      'Upload a crisp 16:9 banner image and verify details with "Preview" before publishing.',
+      'Only Published, Visible, Future events with Popup Promotion enabled appear in the website popup.',
+      'Use Hide/Restore or Cancel to take an event offline safely while preserving records.'
     ],
     tips: [
-      'Keep faces in the upper half of the photo and towards the right: the text covers the left side.',
-      'A red "Image missing" box means the photo file is gone; upload it again.',
-      'Changes appear on the website straight away; refresh the homepage to check.'
+      'Private meeting links stay hidden unless you explicitly switch Meeting Link Visibility to Public.',
+      'You can disable all website event popups globally in Settings.'
     ],
-    where: 'Homepage (top slider)'
-  },
-  'content.sections': {
-    title: 'Homepage Titles',
-    what: 'The headings and short introductions of the homepage blocks (services, testimonials, questions).',
-    steps: ['Edit the title or subtitle of a block and Save.', 'Switch a block off to hide it from the homepage.'],
-    tips: ['Keep titles short: one line on a phone is about 30 characters.'],
-    where: 'Homepage'
+    where: 'Webinars & Trainings page (/webinars-and-training) and right-side website popup'
   },
   'content.tips': {
     title: 'Relationship Tips',
@@ -201,6 +193,22 @@ export const GUIDES = {
       'Everyone (free, paid, student and ex-servicemen) can have only one consultation booked at a time. The next one can be booked after the first has taken place.',
       'When a student ID expires the customer sees the normal options again: the paid consultation, or the free one from 2 months ahead, until a new ID is approved.',
       'Approved by mistake? Open it and use "Withdraw benefit" with a message.'
+    ]
+  },
+  securechat: {
+    title: 'SPOUZY Secure Chat',
+    what: 'SPOUZY’s own private chat. Clients chat at /secure-chat (the chat button on every page); counsellors and staff answer in the team app at /team-chat, which they can install on a phone or computer.',
+    steps: [
+      'A team member opens /team-chat, taps “Request team access” and signs up with a company email (for example name@spouzy.com) and their own password.',
+      'The request appears here under “Waiting for approval” and in the notification bell. Approve it, or Reject it.',
+      'Approved members log in to the team app with that email and password. Switch off access when someone leaves; they are logged out at once.',
+      'Chat settings: company email domains, team hours shown to clients, the waiting-client email alert and how long unopened photos stay on the server.'
+    ],
+    tips: [
+      'Messages are stored encrypted, photos and videos are encrypted files that are removed from the server once saved or viewed. Never change ENCRYPTION_KEY in backend/.env after going live, or old chats cannot be opened.',
+      'Administrators can use the team app with their admin login. To give another staff member access without a new account, add the permission securechat:use to them in Staff & Audit Logs.',
+      'Every chat opened, deleted or blocked is recorded in the activity log (Staff & Audit Logs).',
+      'Forgot password: team members cannot reset it themselves. Set a new one for them in Staff & Audit Logs.'
     ]
   },
   chats: {
@@ -383,7 +391,7 @@ export const COMMON_TASKS = [
   { q: 'Add your GST number to bills', a: 'Open any bill that is ready to send → Bill from → "+ Enter new details" (or Edit these saved details) → add the GSTIN and choose the GST rate → tick "Use as the default" → Save details. Later bills start with it.' },
   { q: 'Run an offer with a popup', a: 'Packages, Bills & Orders → Offers → Add Offer. Upload a 1080 × 1350 px offer card, choose the package and offer price if any, set the first and last day, Save. The popup appears on the website on the first day and stops by itself after the last day.' },
   { q: 'Stop the offer popup', a: 'Packages, Bills & Orders → Offers → Turn off (or set a last day). With no live offer the website shows no popup.' },
-  { q: 'Add a new homepage slide', a: 'Content & Media → Hero Banners → Add Banner. Upload a 1920 × 1080 px photo, tick Live, choose Published, Save.' },
+  { q: 'Change a homepage slide or section title', a: 'They are written in the website file index.htm, not in the admin. Ask your web developer to change that file and upload it.' },
   { q: 'Change the phone, WhatsApp number or email', a: 'Settings & Drivers → Website Contact & Display → edit → Save. All pages update automatically.' },
   { q: 'Publish a blog article', a: 'Content & Media → Blog → New Article (or Edit a draft) → switch Published on → Save.' },
   { q: 'Teach the chat assistant a new answer', a: 'Website Chat → Questions to answer → Add an answer. Or add a published FAQ in Content & Media → FAQs.' },

@@ -111,7 +111,7 @@ async function main() {
         meta_enabled: true, meta_pixel_id: "fbq('init', '1234567890123');",
         clarity_enabled: true, clarity_id: '(function(c,l,a,r,i,t,y){})(window, document, "clarity", "script", "Abc1Def2Gh");',
         gtm_enabled: false, gtm_id: 'GTM-ab12cd3',
-        clarity_skip_pages: 'account.htm\n/cart.htm\nhttps://spouzy.com/invoice.htm?x=1\n<bad>'
+        clarity_skip_pages: 'account\n/cart\nhttps://spouzy.com/invoice?x=1\n<bad>'
       });
       assert.strictEqual(r.status, 200, JSON.stringify(r.body));
       const d = r.body.data;
@@ -122,7 +122,7 @@ async function main() {
       assert.strictEqual(d.meta_pixel_id, '1234567890123');
       assert.strictEqual(d.clarity_id, 'abc1def2gh');
       assert.strictEqual(d.gtm_id, 'GTM-AB12CD3');
-      assert.deepStrictEqual(d.clarity_skip_pages, ['account.htm', 'cart.htm', 'invoice.htm']);
+      assert.deepStrictEqual(d.clarity_skip_pages, ['account', 'cart', 'invoice']);
       assert.deepStrictEqual(d.active_tools, ['Google Analytics', 'Google Ads', 'Meta Pixel', 'Microsoft Clarity']);
     });
 
@@ -133,9 +133,9 @@ async function main() {
       assert.strictEqual(d.meta, '1234567890123');
       assert.strictEqual(d.clarity, 'abc1def2gh');
       assert.strictEqual(d.gtm, null, 'GTM is off');
-      assert.deepStrictEqual(d.private, ['account.htm', 'cart.htm', 'invoice.htm']);
+      assert.deepStrictEqual(d.private, ['account', 'cart', 'invoice']);
       assert.strictEqual(d.adsOnPrivate, true);
-      const r = await save({ ...(await admin.req('GET', '/api/admin/tracking-config', null, AUTH)).body.data, meta_enabled: false, consent_required: false, ads_on_private: false, clarity_skip_pages: 'account.htm' });
+      const r = await save({ ...(await admin.req('GET', '/api/admin/tracking-config', null, AUTH)).body.data, meta_enabled: false, consent_required: false, ads_on_private: false, clarity_skip_pages: 'account' });
       assert.strictEqual(r.status, 200, JSON.stringify(r.body));
       d = (await browser().req('GET', '/api/content/tracking')).body.data;
       assert.strictEqual(d.meta, null, 'switched off');
@@ -155,7 +155,7 @@ async function main() {
       assert.strictEqual((await browser().req('GET', '/api/admin/tracking-config')).status, 401);
     });
 
-    const googleAd = cookieOf({ f: { s: 'google', m: 'cpc', c: 'PreMarriage Mumbai', t: 'pre marriage counselling', k: 'gclid', i: 'Cj0-test_1', p: '/pre-marriage.htm', at: Math.floor(Date.now() / 1000) - 3600 }, l: { s: 'google', m: 'cpc', c: 'PreMarriage Mumbai', t: 'pre marriage counselling', k: 'gclid', i: 'Cj0-test_1', p: '/pre-marriage.htm', at: Math.floor(Date.now() / 1000) - 3600 } });
+    const googleAd = cookieOf({ f: { s: 'google', m: 'cpc', c: 'PreMarriage Mumbai', t: 'pre marriage counselling', k: 'gclid', i: 'Cj0-test_1', p: '/pre-marriage-counselling', at: Math.floor(Date.now() / 1000) - 3600 }, l: { s: 'google', m: 'cpc', c: 'PreMarriage Mumbai', t: 'pre marriage counselling', k: 'gclid', i: 'Cj0-test_1', p: '/pre-marriage-counselling', at: Math.floor(Date.now() / 1000) - 3600 } });
     let enquiryId;
     await check('Enquiry saves its source (Google Ads campaign); duplicates are not counted twice', async () => {
       const visitor = browser({ sp_src: googleAd });

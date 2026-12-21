@@ -1,9 +1,9 @@
 /**
- * SPOUZY Blog (blog.htm), loaded by spouzy-content.js
+ * SPOUZY Blog (blog), loaded by spouzy-content.js
  *   - a continuously sliding banner of article banners (16:9) at the top: pauses on hover, touch or keyboard focus,
  *     can be dragged / swiped, has arrows and a pause button, and stays still for visitors who prefer less motion
  *   - every article as a card with its 16:9 thumbnail (falls back to the banner, then the picture inside the article)
- *   - blog.htm?article=slug: the article with its 16:9 banner on top; the picture inside the article stays as before
+ *   - blog?article=slug: the article with its 16:9 banner on top; the picture inside the article stays as before
  * Articles come from Admin → Content & Media → Blog. The cards already written in the page stay as they are.
  */
 (function () {
@@ -34,7 +34,7 @@
     return Math.max(1, Math.round(words / 200));
   }
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const articleUrl = a => 'blog.htm?article=' + encodeURIComponent(a.slug);
+  const articleUrl = a => 'blog?article=' + encodeURIComponent(a.slug);
 
   /** A picture that cannot be loaded turns into the soft SPOUZY artwork instead of a broken image */
   function guardImages(root) {
@@ -253,7 +253,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // One article (blog.htm?article=slug)
+  // One article (blog?article=slug)
   // ---------------------------------------------------------------------------
   async function initArticle(body, slug) {
     const a = await getJson('/content/blogs/' + encodeURIComponent(slug));
@@ -266,7 +266,7 @@
     const heading = document.querySelector('.guide-heading');
     const cat = a.category && a.category.name ? a.category.name : '';
     if (heading) {
-      heading.innerHTML = '<p><a href="blog.htm" class="sp-blog-back">Blog</a>' + (cat ? ' · ' + esc(cat) : '') + '</p><h1>' + esc(a.title) + '</h1><p>' + esc(a.excerpt) + '</p>';
+      heading.innerHTML = '<p><a href="blog" class="sp-blog-back">Blog</a>' + (cat ? ' · ' + esc(cat) : '') + '</p><h1>' + esc(a.title) + '</h1><p>' + esc(a.excerpt) + '</p>';
     }
     document.title = a.title + ' | SPOUZY';
     const banner = safeImg(a.banner_image);
@@ -283,7 +283,7 @@
       '<p class="sp-blog-byline">' + esc(a.author_name || 'SPOUZY') + (when ? ' · ' + esc(when) : '') + ' · ' + readMinutes(a.body_html) + ' min read</p>' +
       (cover ? '<img class="sp-blog-cover" src="' + esc(cover) + '" alt="' + esc(a.alt_text || a.title) + '" data-guard>' : '') +
       '<article class="sp-blog-article">' + (a.body_html || '') + '</article>' +
-      '<div class="guide-actions"><a class="guide-action" href="blog.htm">← All articles</a><a class="guide-action" href="book-appoinment.htm?type=free">Book a free consultation ↗</a></div>' +
+      '<div class="guide-actions"><a class="guide-action" href="blog">← All articles</a><a class="guide-action" href="book-appointment?type=free">Book a free consultation ↗</a></div>' +
       '<section class="sp-blog-more" hidden><h2>More to read</h2><div class="sp-blog-grid" data-more-grid></div></section>';
     guardImages(document);
     body.querySelectorAll('.sp-blog-article img').forEach(im => im.addEventListener('error', () => { im.style.display = 'none'; }));

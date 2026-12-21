@@ -177,7 +177,7 @@ export function SectionsPanel({ onMessage }) {
 /* ------------------------------------------------------------------ */
 const EMPTY_BANNER = {
   admin_title: '', tag_eyebrow: 'PSG CLINICAL WING', category_sub: '', headline: '', headline_emphasis: '', description: '',
-  pillsText: '', cta_label: 'Book Free Consultation ↗', cta_url: 'book-appoinment.htm?type=free', secondary_cta_label: '', secondary_cta_url: '',
+  pillsText: '', cta_label: 'Book Free Consultation ↗', cta_url: 'book-appointment?type=free', secondary_cta_label: '', secondary_cta_url: '',
   image_path: '', mobile_image_path: '', alt_text: '', sort_order: 1, status: 'published', is_active: true
 };
 

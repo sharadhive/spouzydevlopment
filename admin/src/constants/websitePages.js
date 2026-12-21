@@ -4,64 +4,74 @@
  */
 export const WEBSITE_PAGES = [
   { group: 'Main pages', items: [
-    { file: 'index.htm', label: 'Homepage' },
-    { file: 'packages.htm', label: 'Care Packages' },
-    { file: 'book-appoinment.htm', label: 'Book an Appointment' },
-    { file: 'book-appoinment.htm?type=free', label: 'Book a Free Consultation' },
-    { file: 'appointment.htm', label: 'Doctor Consultation' },
-    { file: 'contactus.htm', label: 'Contact Us' },
-    { file: 'faq.htm', label: 'FAQ page' },
-    { file: 'blog.htm', label: 'Blog' },
-    { file: 'about-us.htm', label: 'About Us' },
-    { file: 'team.htm', label: 'Team' }
+    { file: '/', label: 'Homepage' },
+    { file: 'packages', label: 'Care Packages' },
+    { file: 'book-appointment', label: 'Book an Appointment' },
+    { file: 'book-appointment?type=free', label: 'Book a Free Consultation' },
+    { file: 'doctor-consultation', label: 'Doctor Consultation' },
+    { file: 'contact', label: 'Contact Us' },
+    { file: 'faq', label: 'FAQ page' },
+    { file: 'blog', label: 'Blog' },
+    { file: 'about-us', label: 'About Us' },
+    { file: 'team', label: 'Team' }
   ] },
   { group: 'What We Do', items: [
-    { file: 'pre-marriage.htm', label: 'Pre-Marriage Guidance' },
-    { file: 'post-marriage.htm', label: 'Post-Marriage Counselling' },
-    { file: 'relationships.htm', label: 'Relationship Guidance' },
-    { file: 'intimate-health.htm', label: 'Intimate Health Care' },
-    { file: 'intimate-aesthetics-treatment.htm', label: 'Intimate Aesthetics Treatment' },
-    { file: 'divorce-mediation.htm', label: 'Divorce Mediation' },
-    { file: 'harassment-support.htm', label: 'Prevent Sexual Violence' },
-    { file: 'counselling.htm', label: 'Counselling' },
-    { file: 'coaching.htm', label: 'Coaching' },
-    { file: 'treatment.htm', label: 'Treatment' },
-    { file: 'training.htm', label: 'Training' },
-    { file: 'webinar-ebook.htm', label: 'Webinar & E-book' },
-    { file: 'gen-z-kama-sutra.htm', label: 'Gen Z Kama Sutra' },
-    { file: 'corporate-kamasutra.htm', label: 'Corporate Kamasutra' },
-    { file: 'students.htm', label: 'For Students' },
-    { file: 'military-families.htm', label: 'For Ex-Servicemen Families' }
+    { file: 'pre-marriage-counselling', label: 'Pre-Marriage Counselling' },
+    { file: 'marriage-counselling', label: 'Marriage Counselling (Post-Marriage)' },
+    { file: 'relationship-counselling', label: 'Relationship Counselling' },
+    { file: 'intimate-health-care', label: 'Intimate Health Care' },
+    { file: 'womens-mens-health-clinic', label: 'Women’s & Men’s Health Clinic' },
+    { file: 'divorce-mediation', label: 'Divorce Mediation' },
+    { file: 'posh-harassment-support', label: 'Harassment Support (PoSH)' },
+    { file: 'webinars-and-training', label: 'Webinars & Trainings' },
+    { file: 'counselling', label: 'Counselling' },
+    { file: 'coaching', label: 'Coaching' },
+    { file: 'treatment', label: 'Treatment' },
+    { file: 'training', label: 'Training' },
+    { file: 'webinars-and-ebooks', label: 'Webinars & E-books' },
+    { file: 'gen-z-relationship-guide', label: 'Gen Z Relationship Guide' },
+    { file: 'working-couples-guide', label: 'Working Couples Guide' },
+    { file: 'students', label: 'For Students' },
+    { file: 'military-families', label: 'For Ex-Servicemen Families' }
+  ] },
+  { group: 'Clinics & online', items: [
+    { file: 'marriage-counselling-mumbai', label: 'Marriage Counselling in Mumbai (Mulund)' },
+    { file: 'marriage-counselling-thane', label: 'Marriage Counselling near Thane' },
+    { file: 'marriage-counselling-pune', label: 'Marriage Counselling in Pune' },
+    { file: 'online-marriage-counselling', label: 'Online Marriage Counselling' },
+    { file: 'gujarati-marriage-counselling', label: 'Marriage Counselling in Gujarati' }
   ] },
   { group: 'Account & careers', items: [
-    { file: 'register.htm', label: 'Login' },
-    { file: 'create-account.htm', label: 'Create Account' },
-    { file: 'account.htm', label: 'My Account' },
-    { file: 'careers.htm', label: 'Careers' },
-    { file: 'join-doctor.htm', label: 'Join as a Doctor' },
-    { file: 'join-counsellor.htm', label: 'Join as a Counsellor' }
+    { file: 'register', label: 'Login' },
+    { file: 'create-account', label: 'Create Account' },
+    { file: 'account', label: 'My Account' },
+    { file: 'careers', label: 'Careers' },
+    { file: 'join-doctor', label: 'Join as a Doctor' },
+    { file: 'join-counsellor', label: 'Join as a Counsellor' }
   ] },
   { group: 'Policies', items: [
-    { file: 'privacy-policy.htm', label: 'Privacy Policy' },
-    { file: 'terms.htm', label: 'Terms of Use' },
-    { file: 'refund-policy.htm', label: 'Refund & Cancellation Policy' },
-    { file: 'delivery-policy.htm', label: 'Delivery Policy' }
+    { file: 'privacy-policy', label: 'Privacy Policy' },
+    { file: 'terms', label: 'Terms of Use' },
+    { file: 'refund-policy', label: 'Refund & Cancellation Policy' },
+    { file: 'delivery-policy', label: 'Delivery Policy' }
   ] }
 ];
 
 const ALL = WEBSITE_PAGES.flatMap(g => g.items);
 
-/** Normalise a saved link so "/pre-marriage.htm", "pre-marriage.htm" and "pre-marriage" match. */
+/** Normalise a saved link so "/marriage-counselling", "marriage-counselling.htm" and "marriage-counselling" match ("/" is the homepage). */
 function norm(url) {
   return String(url || '').trim().replace(/^https?:\/\/(www\.)?spouzy\.com/i, '').replace(/^\/+/, '').replace(/#.*$/, '').toLowerCase();
 }
 
 /** The exact page entry for a saved link, or null for an outside / unusual link. */
 export function findWebsitePage(url) {
+  const raw = String(url || '').trim();
+  if (raw && /^\/?(index\.html?)?$/i.test(raw)) return ALL.find(p => p.file === '/') || null;
   const n = norm(url);
   if (!n) return null;
   return ALL.find(p => p.file.toLowerCase() === n) ||
-    ALL.find(p => !p.file.includes('?') && (p.file.toLowerCase() === n.split('?')[0] || p.file.replace(/\.htm$/, '') === n.split('?')[0])) || null;
+    ALL.find(p => !p.file.includes('?') && (p.file.toLowerCase() === n.split('?')[0] || p.file === n.split('?')[0].replace(/\.html?$/, ''))) || null;
 }
 
 /** A friendly name for any saved link: "Pre-Marriage Guidance page", or the link itself if it is not a website page. */

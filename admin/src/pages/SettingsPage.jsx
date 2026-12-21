@@ -7,7 +7,7 @@ import MailDriverPanel from '../components/MailDriverPanel';
 import TrackingPanel from '../components/TrackingPanel';
 
 // Only these keys are accepted by the backend (EDITABLE_SETTINGS in content.service.js)
-const SETTING_KEYS = ['announcement_text', 'whatsapp_number', 'contact_phone', 'support_email', 'cursor_enabled', 'booking_requires_account', 'chat_enabled', 'chat_idle_seconds'];
+const SETTING_KEYS = ['announcement_text', 'whatsapp_number', 'contact_phone', 'support_email', 'cursor_enabled', 'booking_requires_account', 'chat_enabled', 'chat_idle_seconds', 'events_popup_enabled'];
 
 export default function SettingsPage() {
   const { user } = useAuth();
@@ -207,6 +207,14 @@ export default function SettingsPage() {
                 <input type="number" min="15" max="600" className="sp-input" value={settings.chat_idle_seconds ?? '30'} onChange={(e) => setSettings({ ...settings, chat_idle_seconds: e.target.value })} />
                 {fieldError('chat_idle_seconds')}
               </div>
+            </div>
+            <div className="sp-form-group">
+              <label className="sp-form-label">Website Webinars &amp; Trainings announcement popup</label>
+              <select className="sp-select" value={String(settings.events_popup_enabled ?? 'true')} onChange={(e) => setSettings({ ...settings, events_popup_enabled: e.target.value })}>
+                <option value="true">On — show eligible upcoming events in the right-side popup</option>
+                <option value="false">Off — disable all event announcement popups across the website</option>
+              </select>
+              <small style={{ color: '#777' }}>Only published, visible, future events marked for popup promotion are eligible when this is On.</small>
             </div>
             <button type="submit" disabled={saving} className="sp-btn sp-btn-primary" style={{ marginTop: '12px' }}>{saving ? 'Saving…' : 'Save Settings'}</button>
           </form>

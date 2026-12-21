@@ -18,7 +18,7 @@ const SEED_FAQS = [
   {
     category: 'About SPOUZY',
     question: 'Which resources are free to use?',
-    answer_html: '<p>The student guide, ex-servicemen family guide, Do’s and Don’ts, blog, Gen Z Kama Sutra and homepage self-assessment are available to read or use without booking.</p>',
+    answer_html: '<p>The student guide, ex-servicemen family guide, Do’s and Don’ts, blog, Gen Z Relationship Guide and homepage self-assessment are available to read or use without booking.</p>',
     show_on_home: false
   },
   {
@@ -30,13 +30,13 @@ const SEED_FAQS = [
   {
     category: 'Privacy & Confidentiality',
     question: 'Is our session strictly confidential?',
-    answer_html: '<p>Yes, absolutely. All sessions adhere to strict clinical confidentiality and legal privilege under our <a href="privacy-policy.htm#confidentiality">Privacy Policy</a>. We do not share records with any third parties, and anonymous consultation options are readily available.</p>',
+    answer_html: '<p>Yes. All sessions are strictly confidential, within the law, under our <a href="privacy-policy.htm#confidentiality">Privacy Policy</a>. We do not share records with third parties without your consent. For counselling you may book under a first name or alias; doctor consultations need your real name, as medical rules require.</p>',
     show_on_home: true
   },
   {
     category: 'Sessions & Booking',
     question: "Can I attend a relationship consultation alone if my partner isn't ready?",
-    answer_html: '<p>Yes. Over 40% of our clients begin with individual sessions to gain emotional clarity, process their own feelings, and learn practical strategies before introducing their partner when the time is right.</p>',
+    answer_html: '<p>Yes. Many of our clients begin with individual sessions to gain emotional clarity, process their own feelings, and learn practical strategies before introducing their partner when the time is right.</p>',
     show_on_home: true
   },
   {
@@ -48,7 +48,7 @@ const SEED_FAQS = [
   {
     category: 'Our Experts',
     question: 'What qualifications do your doctors and counsellors hold?',
-    answer_html: '<p>Every specialist in the SPOUZY network is a certified medical practitioner (MD/MBBS), licensed clinical psychologist, or accredited family dispute mediator vetted under Problem Solver Group’s stringent credentialing committee.</p>',
+    answer_html: '<p>Our doctors are registered medical practitioners (MBBS/MD), and their registration numbers are shared at booking. Our counsellors hold recognised qualifications in psychology or counselling, and our mediators are trained in family mediation. Every professional is checked by Problem Solver Group before joining.</p>',
     show_on_home: true
   }
 ];

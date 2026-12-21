@@ -46,7 +46,7 @@ export default function LoginPage() {
       }}>
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
           <img 
-            src="/image/spouzy.png?v=20261128" 
+            src="/image/spouzy.png?v=20261205" 
             alt="SPOUZY" 
             style={{ height: '52px', objectFit: 'contain', marginBottom: '12px' }} 
           />

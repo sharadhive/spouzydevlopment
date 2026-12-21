@@ -3,13 +3,13 @@
  * and the sample file.
  *
  * Placement:
- *   show_on_faq_page  -> faq.htm (the big list with search and filters)
+ *   show_on_faq_page  -> faq (the big list with search and filters)
  *   show_on_home      -> homepage "Common Questions Before Booking" (ordered by home_order)
  *   pages             -> any of the "What We Do" pages (config/service-pages.js)
  *
  * Answers are written as plain text (in the admin and in Excel) and turned into safe HTML:
  *   blank line = new paragraph, "- " or "• " at the start of a line = bullet point, "1. " = numbered,
- *   **bold**, [link text](page.htm or https://...), and web addresses become links.
+ *   **bold**, [link text](page-name or https://...), and web addresses become links.
  */
 const sanitizeHtml = require('sanitize-html');
 const { Op } = require('sequelize');
@@ -44,7 +44,7 @@ function esc(t) {
 function safeHref(u) {
   const v = String(u || '').trim();
   if (/^(https?:\/\/|mailto:|tel:)/i.test(v)) return v;
-  if (/^[a-z0-9][a-z0-9_\-/]*\.html?(#[\w-]*)?(\?[\w=&%-]*)?$/i.test(v)) return v; // a page of this website
+  if (/^[a-z0-9][a-z0-9_\-/]*(\.html?)?(#[\w-]*)?(\?[\w=&%-]*)?$/i.test(v)) return v; // a page of this website
   if (/^#[\w-]+$/.test(v)) return v;
   if (/^www\./i.test(v)) return 'https://' + v;
   return null;
@@ -368,7 +368,7 @@ function instructions(kind) {
     ['• Press Alt + Enter inside a cell for a new line. Leave an empty line between two paragraphs.', 'body'],
     ['• Start a line with "- " for a bullet point, or "1. " for a numbered list.', 'body'],
     ['• **two stars** around words make them bold.', 'body'],
-    ['• Links: [Privacy Policy](privacy-policy.htm) or a full web address like https://spouzy.com', 'body'],
+    ['• Links: [Privacy Policy](privacy-policy) or a full web address like https://spouzy.com', 'body'],
     ['', 'body'],
     ['Uploading', 'strong'],
     ['• "Add new and update matching" (normal): new questions are added; a question with the same ID, or exactly the same question text, is updated. Nothing else is removed.', 'body'],
@@ -394,10 +394,10 @@ function templateXlsx() {
   // so the file can be uploaded even if they are left in by mistake.
   const samples = [
     ['', 'EXAMPLE (delete this row)', 'EXAMPLE: What happens in the first pre-marriage counselling session?',
-      'Your counsellor meets you both, listens to what you want from the sessions and explains how they work.\n\nIn the first session you will:\n- talk about your expectations from marriage\n- agree on goals for the next sessions\n- ask any questions you have\n\nEverything you share stays private under our [Privacy Policy](privacy-policy.htm#confidentiality).',
+      'Your counsellor meets you both, listens to what you want from the sessions and explains how they work.\n\nIn the first session you will:\n- talk about your expectations from marriage\n- agree on goals for the next sessions\n- ask any questions you have\n\nEverything you share stays private under our [Privacy Policy](privacy-policy#confidentiality).',
       1, 'Yes', 'Yes', ...yes(['pre-marriage', 'relationships'])],
     ['', 'EXAMPLE (delete this row)', 'EXAMPLE: Is my visit to the intimate health clinic kept private?',
-      'Yes. **Your records are never shared** without your written permission. You can also book a [video consultation](book-appoinment.htm) from home.',
+      'Yes. **Your records are never shared** without your written permission. You can also book a [video consultation](book-appointment) from home.',
       2, 'Yes', 'Yes', ...yes(['intimate-health', 'intimate-aesthetics'])],
     ['', 'EXAMPLE (delete this row)', 'EXAMPLE: A question saved but not shown yet',
       'Choose "No" in "Show on website" to keep a question ready without showing it.',

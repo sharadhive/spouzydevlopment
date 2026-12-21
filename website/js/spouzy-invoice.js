@@ -1,7 +1,7 @@
 /**
- * SPOUZY bill page (invoice.htm).
- *  - Customers: invoice.htm?id=12 shows a bill the SPOUZY team has sent them (GET /api/customer/invoices/12).
- *  - Staff: invoice.htm?id=12&staff=1 shows any bill from the admin session (GET /api/admin/invoices/12),
+ * SPOUZY bill page (invoice).
+ *  - Customers: invoice?id=12 shows a bill the SPOUZY team has sent them (GET /api/customer/invoices/12).
+ *  - Staff: invoice?id=12&staff=1 shows any bill from the admin session (GET /api/admin/invoices/12),
  *    including bills not sent yet (marked "Preview").
  * "Print / Save as PDF" uses the browser's print window; the page is laid out for A4.
  */
@@ -9,7 +9,7 @@
   'use strict';
 
   const API = '/api';
-  const LOGO = 'image/spouzy-logo-bill.webp?v=20261128';
+  const LOGO = 'image/spouzy-logo-bill.webp?v=20261205';
   const params = new URLSearchParams(window.location.search);
   const id = parseInt(params.get('id'), 10) || 0;
   const staff = params.get('staff') === '1';
@@ -150,7 +150,7 @@
 
   async function load() {
     if (!id) {
-      message('Bill not found', 'This link is not complete. Open your bills from <a href="account.htm#bills">My Account</a>.');
+      message('Bill not found', 'This link is not complete. Open your bills from <a href="account#bills">My Account</a>.');
       return;
     }
     const url = staff ? API + '/admin/invoices/' + id : API + '/customer/invoices/' + id;
@@ -163,12 +163,12 @@
     }
     if (res.status === 401) {
       if (staff) { message('Please sign in', 'Sign in to the admin panel, then open the bill again.', '<a class="sp-inv-btn" href="/admin/">Open the admin panel</a>'); return; }
-      window.location.replace('register.htm?next=' + encodeURIComponent('invoice.htm?id=' + id));
+      window.location.replace('register?next=' + encodeURIComponent('invoice?id=' + id));
       return;
     }
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json.success === false) {
-      message('Bill not found', 'This bill is not available on your account. All your bills are listed in <a href="account.htm#bills">My Account → My bills</a>.');
+      message('Bill not found', 'This bill is not available on your account. All your bills are listed in <a href="account#bills">My Account → My bills</a>.');
       return;
     }
     render(staff ? json.data.invoice : json.data);

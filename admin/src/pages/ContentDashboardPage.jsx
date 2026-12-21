@@ -97,34 +97,6 @@ export default function ContentDashboardPage() {
 
       {/* Metrics Grid */}
       <div className="sp-stats-grid" style={{ marginBottom: '32px' }}>
-        {/* Homepage Sections */}
-        {summary.homepageSections && (
-          <div className="sp-stat-card">
-            <div className="sp-stat-icon wine">
-              <i className="fa fa-home"></i>
-            </div>
-            <div>
-              <div className="sp-stat-value">{summary.homepageSections.total}</div>
-              <div className="sp-stat-label">Homepage Sections</div>
-            </div>
-          </div>
-        )}
-
-        {/* Hero Banners */}
-        {summary.heroBanners && (
-          <div className="sp-stat-card">
-            <div className="sp-stat-icon copper">
-              <i className="fa fa-picture-o"></i>
-            </div>
-            <div>
-              <div className="sp-stat-value">{summary.heroBanners.total}</div>
-              <div className="sp-stat-label">
-                Hero Banners ({summary.heroBanners.active} active &middot; {summary.heroBanners.drafts} drafts)
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Relationship Tips */}
         {summary.tips && (
           <div className="sp-stat-card">
@@ -150,6 +122,21 @@ export default function ContentDashboardPage() {
               <div className="sp-stat-value">{summary.blogs.total}</div>
               <div className="sp-stat-label">
                 Blog Articles ({summary.blogs.published} published &middot; {summary.blogs.drafts} drafts)
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Webinars & Trainings */}
+        {summary.events && (
+          <div className="sp-stat-card" style={{ cursor: 'pointer' }} onClick={() => navigate('/events')}>
+            <div className="sp-stat-icon copper">
+              <i className="fa fa-microphone"></i>
+            </div>
+            <div>
+              <div className="sp-stat-value">{summary.events.upcoming}</div>
+              <div className="sp-stat-label">
+                Upcoming Webinars &amp; Trainings ({summary.events.published} published &middot; {summary.events.total} total)
               </div>
             </div>
           </div>
@@ -220,18 +207,11 @@ export default function ContentDashboardPage() {
           </h3>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', padding: '16px' }}>
-          <Link to="/content?tab=banners" className="sp-btn sp-btn-secondary" style={{ padding: '16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <Link to="/content?tab=tips" className="sp-btn sp-btn-secondary" style={{ padding: '16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '6px' }}>
             <span style={{ fontWeight: 'bold', fontSize: '15px', color: '#4B2030' }}>
-              <i className="fa fa-picture-o"></i> Hero Banners
+              <i className="fa fa-lightbulb-o"></i> Relationship Tips
             </span>
-            <small style={{ color: '#666' }}>Homepage slides: upload photos, edit headlines, pills and buttons</small>
-          </Link>
-
-          <Link to="/content?tab=sections" className="sp-btn sp-btn-secondary" style={{ padding: '16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <span style={{ fontWeight: 'bold', fontSize: '15px', color: '#4B2030' }}>
-              <i className="fa fa-home"></i> Homepage Titles &amp; Tips
-            </span>
-            <small style={{ color: '#666' }}>Section titles and subtitles, plus the rotating relationship tips</small>
+            <small style={{ color: '#666' }}>The rotating "Daily Tip For You" card next to the homepage slider</small>
           </Link>
 
           <Link to="/content?tab=blogs" className="sp-btn sp-btn-secondary" style={{ padding: '16px', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '6px' }}>

@@ -11,7 +11,7 @@ const { Op } = require('sequelize');
 const { sequelize, TrackingConfig, LeadSource } = require('../models');
 
 const LABEL_KEYS = ['booking', 'payment', 'lead', 'signup', 'whatsapp', 'call'];
-const DEFAULT_SKIP_PAGES = ['account.htm', 'register.htm', 'create-account.htm', 'cart.htm', 'invoice.htm', 'book-appoinment.htm'];
+const DEFAULT_SKIP_PAGES = ['account', 'register', 'create-account', 'cart', 'invoice', 'book-appointment'];
 const ENTITY_TYPES = ['appointment', 'enquiry', 'customer', 'order'];
 const CACHE_MS = 30 * 1000;
 

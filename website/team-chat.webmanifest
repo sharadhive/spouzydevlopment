@@ -1,0 +1,18 @@
+{
+  "id": "/team-chat",
+  "name": "SPOUZY Secure Chat Team",
+  "short_name": "SPOUZY Team",
+  "description": "Team app for approved SPOUZY counsellors and staff.",
+  "start_url": "/team-chat?source=app",
+  "scope": "/team-chat",
+  "display": "standalone",
+  "background_color": "#271219",
+  "theme_color": "#5a2430",
+  "lang": "en-IN",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/image/securechat/team-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/image/securechat/team-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/image/securechat/team-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

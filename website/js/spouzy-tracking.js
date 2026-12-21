@@ -22,7 +22,7 @@
   var PENDING_CLICK = 'spouzy_pending_click';
   var AMOUNTS = 'spouzy_conv_amounts';
   var OWN_HOST = String(location.hostname || '').replace(/^www\./, '');
-  var PAGE = (location.pathname.split('/').pop() || 'index.htm').toLowerCase();
+  var PAGE = (location.pathname.split('/').pop() || '/').toLowerCase();
 
   var cfg = null;            // public config from the backend
   var loaded = false;        // tags injected
@@ -163,7 +163,7 @@
   }
   function adsHere() { return !!cfg && (cfg.adsOnPrivate !== false || !isPrivatePage()); }
 
-  var MASK_SEL = '#spChat, .sp-chat, form, input, textarea, select, [data-private], .sp-account, .sp-modal, .sp-code-input';
+  var MASK_SEL = '#spChat, .sp-chat, .sp-sc-panel, form, input, textarea, select, [data-private], .sp-account, .sp-modal, .sp-code-input';
   function maskIn(root) {
     try {
       if (root.matches && root.matches(MASK_SEL)) root.setAttribute('data-clarity-mask', 'True');
@@ -370,7 +370,8 @@
     window.fetch = wrapped;
   }
 
-  // WhatsApp and call buttons anywhere on the site (links, and WhatsApp opened from forms)
+  // Chat and call buttons anywhere on the site. The "whatsapp" goal now means "chat opened":
+  // SPOUZY Secure Chat links (and any old WhatsApp link) count as a chat started from an ad.
   function watchClicks() {
     document.addEventListener('click', function (ev) {
       var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
@@ -451,7 +452,7 @@
     bar.setAttribute('aria-label', 'Cookie choice');
     bar.innerHTML =
       '<p>We use cookies to understand which pages and ads help people find SPOUZY. We never share your name, contact details or health information. ' +
-      '<a href="privacy-policy.htm#cookies">About cookies</a></p>' +
+      '<a href="privacy-policy#cookies">About cookies</a></p>' +
       '<div class="sp-cb-actions"><button type="button" class="sp-cb-no">Decline</button><button type="button" class="sp-cb-yes">Accept</button></div>';
     bar.querySelector('.sp-cb-yes').addEventListener('click', function () { decide('granted'); });
     bar.querySelector('.sp-cb-no').addEventListener('click', function () { decide('denied'); });
@@ -467,7 +468,7 @@
   function addSettingsLink() {
     var run = function () {
       if (document.getElementById('spCookieSettingsLink')) return;
-      var links = document.querySelectorAll('footer .sp-footer-policy-nav a[href="privacy-policy.htm"], .sp-footer-modern a[href="privacy-policy.htm"]');
+      var links = document.querySelectorAll('footer .sp-footer-policy-nav a[href="privacy-policy"], .sp-footer-modern a[href="privacy-policy"]');
       var a = links[links.length - 1];
       if (!a || !a.parentNode) return;
       var link = document.createElement('a');

@@ -16,6 +16,8 @@
     "admin:create": "npm --workspace=backend run admin:create",
     "seed:dev-users": "npm --workspace=backend run seed:dev-users",
     "dev-users:reset": "npm --workspace=backend run dev-users:reset",
+    "seed:demo-events": "npm --workspace=backend run seed:demo-events",
+    "demo-events:reset": "npm --workspace=backend run demo-events:reset",
     "dev": "npm --workspace=backend run dev",
     "dev:admin": "npm --workspace=admin run dev",
     "build": "npm --workspace=admin run build",

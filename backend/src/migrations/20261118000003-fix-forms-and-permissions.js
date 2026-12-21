@@ -15,9 +15,9 @@ const HERO_BANNER_SYNC = [
       "cta_label": "Book Private Consultation"
     },
     "set": {
-      "admin_title": "Marriage & Couples Therapy",
+      "admin_title": "Marriage & Couples Counselling",
       "tag_eyebrow": "PSG CLINICAL WING",
-      "category_sub": "Marriage & Couples Therapy",
+      "category_sub": "Marriage & Couples Counselling",
       "headline": "Space to Talk.",
       "headline_emphasis": "Room to Reconnect.",
       "description": "Make space for the conversation you keep postponing. Explore communication, trust and everyday life together.",
@@ -52,7 +52,7 @@ const HERO_BANNER_SYNC = [
       "description": "Before marriage, talk through expectations about money, family and the life you want to build together.",
       "pills": [
         "Pre-Marital Alignment Framework",
-        "Partner Compatibility Analysis",
+        "Compatibility Assessment for Couples",
         "Joint Values & Life Planning"
       ],
       "cta_label": "Book Pre-Marital Guidance ↗",
@@ -80,9 +80,9 @@ const HERO_BANNER_SYNC = [
       "headline_emphasis": "Thoughtful Medical Care.",
       "description": "Bring your questions about intimacy and physical health to an individual consultation.",
       "pills": [
-        "Certified Medical Doctors",
-        "Breast & Genital Specialized Clinic",
-        "100% Private Consultations"
+        "Registered Medical Doctors",
+        "Women’s & Men’s Health Clinic",
+        "Private Consultations"
       ],
       "cta_label": "Consult a Doctor Online ↗",
       "cta_url": "book-appoinment.htm?service=intimacy-clinic",

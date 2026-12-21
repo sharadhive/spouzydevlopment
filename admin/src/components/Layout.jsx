@@ -75,9 +75,11 @@ export default function Layout() {
   const canSeeAppointments = user && user.can('appointments:view');
   const canSeeShop = user && (user.can('orders:view') || user.can('packages:view') || user.can('offers:view'));
   const canSeeContent = user && (user.can('content:view') || user.can('blogs:view') || user.can('moderation:view'));
+  const canSeeEvents = user && user.can('events:view');
   const canSeeSettings = user && (user.can('settings:content') || user.can('settings:gateway') || user.can('settings:mail') || user.can('settings:tracking'));
   const canSeeUsers = user && (user.isAdmin || user.can('users:manage'));
   const canSeeVerifications = user && user.can('verifications:view');
+  const canManageSecureChat = user && user.can('securechat:manage');
 
   return (
     <div className={`sp-admin-layout ${mobileMenuOpen ? 'mobile-nav-open' : ''} ${rail ? 'is-rail' : ''} ${peek ? 'is-peek' : ''}`}>
@@ -98,7 +100,7 @@ export default function Layout() {
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) closePeek(); }}
       >
         <div className="sp-sidebar-brand">
-          <img src="/image/spouzy.png?v=20261128" alt="SPOUZY" />
+          <img src="/image/spouzy.png?v=20261205" alt="SPOUZY" />
           <div className="sp-brand-text">
             <h1>SPOUZY</h1>
             <span>MANAGEMENT CONSOLE</span>
@@ -158,9 +160,20 @@ export default function Layout() {
             </NavLink>
           )}
 
+          {canManageSecureChat && (
+            <NavLink to="/secure-chat" onClick={closeMobileMenu} className={({ isActive }) => `sp-nav-item ${isActive ? 'active' : ''}`}>
+              <span className="sp-nav-inner"><i className="fa fa-lock" aria-hidden="true"></i><span className="sp-nav-label">Secure Chat</span></span>
+            </NavLink>
+          )}
+
           {canSeeShop && (
             <NavLink to="/shop" onClick={closeMobileMenu} className={({ isActive }) => `sp-nav-item ${isActive ? 'active' : ''}`}>
               <span className="sp-nav-inner"><i className="fa fa-shopping-bag" aria-hidden="true"></i><span className="sp-nav-label">Packages, Bills &amp; Orders</span></span>
+            </NavLink>
+          )}
+          {canSeeEvents && (
+            <NavLink to="/events" onClick={closeMobileMenu} className={({ isActive }) => `sp-nav-item ${isActive ? 'active' : ''}`}>
+              <span className="sp-nav-inner"><i className="fa fa-microphone" aria-hidden="true"></i><span className="sp-nav-label">Webinars &amp; Trainings</span></span>
             </NavLink>
           )}
 

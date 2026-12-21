@@ -84,7 +84,7 @@ function BillEditor({ billId, onClose, onChanged, onMessage }) {
   const inv = data.invoice;
   const locked = inv.status !== 'ready' || !canEdit;
   const tax = taxPreview(inv.total_minor, seller, customer);
-  const viewUrl = `/invoice.htm?id=${inv.id}&staff=1`;
+  const viewUrl = `/invoice?id=${inv.id}&staff=1`;
 
   function chooseSeller(v) {
     setSellerChoice(v);
@@ -428,7 +428,7 @@ export default function BillsPanel({ onMessage, openBillId, onCloseBill, initial
                     {b.status === 'ready' && canEdit
                       ? <button className="sp-btn sp-btn-primary sp-btn-sm" onClick={() => setOpenId(b.id)}>Prepare &amp; send</button>
                       : <button className="sp-btn sp-btn-secondary sp-btn-sm" onClick={() => setOpenId(b.id)}>Details</button>}
-                    <a className="sp-btn sp-btn-outline sp-btn-sm" href={`/invoice.htm?id=${b.id}&staff=1`} target="_blank" rel="noreferrer">View bill</a>
+                    <a className="sp-btn sp-btn-outline sp-btn-sm" href={`/invoice?id=${b.id}&staff=1`} target="_blank" rel="noreferrer">View bill</a>
                   </div>
                 </td>
               </tr>

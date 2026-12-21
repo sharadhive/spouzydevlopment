@@ -7,8 +7,6 @@ import { ImageSizeGuide } from '../components/content/LibraryPanels';
 const TOPIC_LINKS = {
   dashboard: '/',
   contentHub: '/content-dashboard',
-  'content.banners': '/content?tab=banners',
-  'content.sections': '/content?tab=sections',
   'content.tips': '/content?tab=tips',
   'content.blogs': '/content?tab=blogs',
   'content.faqs': '/content?tab=faqs',
@@ -39,7 +37,7 @@ const TOPIC_LINKS = {
 
 const GROUPS = [
   { title: 'Overview', icon: 'fa-tachometer', topics: ['dashboard', 'notifications', 'contentHub'] },
-  { title: 'Content & Media (the website)', icon: 'fa-newspaper-o', topics: ['content.banners', 'content.sections', 'content.tips', 'content.blogs', 'content.faqs', 'content.stories', 'content.media', 'content.social'] },
+  { title: 'Content & Media (the website)', icon: 'fa-newspaper-o', topics: ['content.tips', 'content.blogs', 'content.faqs', 'content.stories', 'content.media', 'content.social'] },
   { title: 'Clients and bookings', icon: 'fa-calendar-check-o', topics: ['appointments', 'appointments.blocks', 'appointments.practitioners', 'appointments.services', 'enquiries', 'chats', 'verifications'] },
   { title: 'Packages, bills, offers and payments', icon: 'fa-shopping-bag', topics: ['shop.orders', 'shop.bills', 'shop.packages', 'shop.offers', 'shop.customers', 'settings.gateway'] },
   { title: 'Hiring', icon: 'fa-briefcase', topics: ['clinical', 'careers'] },

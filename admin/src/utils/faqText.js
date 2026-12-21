@@ -9,7 +9,7 @@ function esc(t) {
 function safeHref(u) {
   const v = String(u || '').trim();
   if (/^(https?:\/\/|mailto:|tel:)/i.test(v)) return v;
-  if (/^[a-z0-9][a-z0-9_\-/]*\.html?(#[\w-]*)?(\?[\w=&%-]*)?$/i.test(v)) return v;
+  if (/^[a-z0-9][a-z0-9_\-/]*(\.html?)?(#[\w-]*)?(\?[\w=&%-]*)?$/i.test(v)) return v;
   if (/^www\./i.test(v)) return 'https://' + v;
   return null;
 }
@@ -88,7 +88,7 @@ export const PAGE_SHORT = {
   'post-marriage': 'Post-Marriage',
   relationships: 'Relationships',
   'intimate-health': 'Intimate Health',
-  'intimate-aesthetics': 'Aesthetics',
+  'intimate-aesthetics': 'Health Clinic',
   'divorce-mediation': 'Divorce',
-  'harassment-support': 'Prevent Violence'
+  'harassment-support': 'PoSH Support'
 };

@@ -7,7 +7,7 @@
  *   { ok: false, status, message, errors }
  * and never throws, so the page scripts can always show a clear result.
  *
- * Form behaviour (validation, review modals, WhatsApp hand-off) lives in
+ * Form behaviour (validation, review modals, SPOUZY Secure Chat hand-off) lives in
  * spouzy-modern.js, which calls these functions when the visitor submits.
  */
 (function () {
@@ -66,13 +66,13 @@
     }
 
     let message = (json && json.message) || 'Something went wrong. Please try again.';
-    if (res.status === 429) message = 'Too many submissions from this connection. Please wait a little and try again, or contact us on WhatsApp.';
+    if (res.status === 429) message = 'Too many submissions from this connection. Please wait a little and try again, or call us on +91 85919 45055.';
     if (res.status === 413) message = 'Your files are too large. Each file must be 10 MB or smaller.';
     return { ok: false, status: res.status, message, errors: (json && json.errors) || null, code: (json && json.code) || null };
   }
 
   // ---------------------------------------------------------------------------
-  // Doctor & Counsellor applications (join-doctor.htm / join-counsellor.htm)
+  // Doctor & Counsellor applications (join-doctor / join-counsellor)
   // ---------------------------------------------------------------------------
   function submitClinical({ role, files = {}, signatureBlob = null }) {
     const fd = new FormData();
@@ -159,7 +159,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Careers (careers.htm)
+  // Careers (careers)
   // ---------------------------------------------------------------------------
   function submitCareer({ resume }) {
     const fd = new FormData();
@@ -221,7 +221,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Booking & payments (book-appoinment.htm)
+  // Booking & payments (book-appointment)
   // ---------------------------------------------------------------------------
   let bookingConfigPromise = null;
   function getBookingConfig(refresh) {
@@ -279,7 +279,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Visitor questions & stories (faq.htm, homepage stories, account)
+  // Visitor questions & stories (faq, homepage stories, account)
   // ---------------------------------------------------------------------------
   function askQuestion(payload) {
     return call('POST', '/content/faqs/ask', payload);
@@ -371,6 +371,7 @@
     bookAppointment,
     createPaymentOrder,
     verifyPayment,
+    getMyAppointments: () => call('GET', '/customer/appointments'),
     loadRazorpay,
     askQuestion,
     submitStory

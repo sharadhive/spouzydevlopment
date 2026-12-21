@@ -58,7 +58,7 @@ app.use(cookieParser());
 app.use(attachCsrfCookie);
 
 // CSRF protection for cookie-authenticated staff actions (Bearer-token calls are exempt)
-app.use(['/api/admin', '/api/customer', '/api/auth/logout', '/api/auth/change-password'], csrfProtection);
+app.use(['/api/admin', '/api/customer', '/api/auth/logout', '/api/auth/change-password', '/api/secure-chat'], csrfProtection);
 
 // API Routes
 app.use('/api', routes);
@@ -93,20 +93,31 @@ if (fs.existsSync(adminDistPath)) {
   });
 }
 
-// Policy pages that were merged into the 5 main policies: old links keep working (301 to the new section)
-const { MOVED_PAGES } = require('./config/moved-pages');
-Object.entries(MOVED_PAGES).forEach(([from, to]) => {
-  const base = from.replace(/\.htm$/, '');
-  app.get([`/${base}`, `/${base}.htm`, `/${base}.html`], (req, res) => {
-    const q = req.originalUrl.indexOf('?');
-    const [page, hash] = to.split('#');
-    res.redirect(301, `/${page}${q >= 0 ? req.originalUrl.slice(q) : ''}${hash ? `#${hash}` : ''}`);
-  });
-});
-
 // Serve Public Website static assets & HTML pages from website/ directory
 const websitePath = path.resolve(__dirname, '../../website');
 if (fs.existsSync(websitePath)) {
+  // Search: clean addresses (/marriage-counselling, no .htm), 301 for old and renamed addresses,
+  // robots.txt and sitemap.xml (see middlewares/seo.middleware.js)
+  const seo = require('./middlewares/seo.middleware');
+  app.get('/robots.txt', seo.robots);
+  app.get('/sitemap.xml', seo.sitemap(websitePath));
+  app.use(seo.redirects(websitePath));
+  app.get('/webinars-and-training', seo.eventPage(websitePath));
+  // SPOUZY Secure Chat apps (client and team): strict browser security rules, no outside scripts,
+  // no search listing, and the pages may only be shown inside SPOUZY's own website.
+  app.use(['/secure-chat', '/team-chat'], (req, res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(secure-chat|team-chat)(\.htm)?$/.test(req.originalUrl.split('?')[0])) {
+      res.set({
+        'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; " +
+          "connect-src 'self'; font-src 'self' data:; worker-src 'self'; manifest-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'self'; object-src 'none'",
+        'Referrer-Policy': 'no-referrer',
+        'Permissions-Policy': 'geolocation=(), microphone=(), camera=(), payment=()',
+        'X-Robots-Tag': 'noindex, nofollow',
+        'Cache-Control': 'no-cache'
+      });
+    }
+    next();
+  });
   app.use(express.static(websitePath, {
     extensions: ['htm', 'html'],
     index: ['index.htm', 'index.html']

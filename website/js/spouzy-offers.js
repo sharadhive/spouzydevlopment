@@ -25,9 +25,9 @@
   const DISMISS_KEY = 'spouzy_offers_dismissed';
   const DISMISS_MS = 24 * 60 * 60 * 1000;
   const OPEN_AFTER_MS = 6000;
-  const page = (window.location.pathname.split('/').pop() || 'index.htm').toLowerCase();
-  const NO_AUTO = ['packages.htm', 'cart.htm', 'register.htm', 'create-account.htm', 'account.htm', 'book-appoinment.htm', 'appointment.htm', 'under-construction.htm'];
-  const NO_TAB = ['cart.htm', 'register.htm', 'create-account.htm', 'book-appoinment.htm', 'appointment.htm', 'under-construction.htm'];
+  const page = (window.location.pathname.split('/').pop() || '/').toLowerCase();
+  const NO_AUTO = ['packages', 'cart', 'register', 'create-account', 'account', 'book-appointment', 'doctor-consultation', 'under-construction'];
+  const NO_TAB = ['cart', 'register', 'create-account', 'book-appointment', 'doctor-consultation', 'under-construction'];
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------------------------------------------------------------------------
@@ -64,7 +64,7 @@
   /** Links from the admin: our own pages or https://... */
   function safeHref(u) {
     const v = String(u || '').trim();
-    return /^(https:\/\/|\/?[a-z0-9][a-z0-9\-/]*\.html?([?#].*)?$|#[a-z0-9-]+$)/i.test(v) ? v : 'packages.htm';
+    return /^(https:\/\/|\/?[a-z0-9][a-z0-9\-/]*(\.html?)?([?#].*)?$|\/([?#].*)?$|#[a-z0-9-]+$)/i.test(v) ? v : 'packages';
   }
   function store(kind, fn) {
     try { return fn(kind === 'local' ? window.localStorage : window.sessionStorage); } catch (e) { return null; }
@@ -86,7 +86,7 @@
   }
   function goLogin(slug) {
     store('session', s => s.setItem(PENDING_KEY, slug));
-    window.location.href = 'register.htm?next=cart.htm';
+    window.location.href = 'register?next=cart';
   }
   /** Put a package in the cart: 'added', or the visitor is sent to log in first */
   async function addToCart(slug) {
@@ -166,7 +166,7 @@
             '<' + ctaTag + ' class="sp-offer-cta" ' + ctaAttrs + ' aria-label="' + esc(o.title + ': ' + cta) + '">' + esc(cta) + '</' + ctaTag + '>' +
             '<button type="button" class="sp-offer-later" data-offers-close>Maybe later</button>' +
           '</div>' +
-          (pkg ? '<a class="sp-offer-details" href="packages.htm#pkg-' + esc(pkg.slug) + '">See what the package includes</a>' : '') +
+          (pkg ? '<a class="sp-offer-details" href="packages#pkg-' + esc(pkg.slug) + '">See what the package includes</a>' : '') +
           '<p class="sp-offer-error" role="alert" hidden></p>' +
           (o.terms ? '<p class="sp-offer-terms">' + esc(o.terms) + '</p>' : '') +
         '</div>' +
@@ -277,7 +277,7 @@
         const result = await addToCart(slug);
         if (result === 'added') {
           btn.textContent = 'Added · opening cart';
-          window.location.href = 'cart.htm';
+          window.location.href = 'cart';
         }
       } catch (ex) {
         btn.disabled = false;
@@ -407,7 +407,7 @@
     const offer = p.offer;
     const tagText = p.badge || (p.is_free ? 'Free' : offer && offer.has_price ? 'On offer' : p.sessions_included + (p.sessions_included === 1 ? ' session' : ' sessions'));
     const highlight = !!(p.badge || (offer && offer.has_price));
-    const detailUrl = 'packages.htm#pkg-' + encodeURIComponent(p.slug);
+    const detailUrl = 'packages#pkg-' + encodeURIComponent(p.slug);
     const meta = p.sessions_included + (p.sessions_included === 1 ? ' session' : ' sessions') + ' × ' + p.session_minutes + ' min' + (p.validity_days ? ' · valid ' + p.validity_days + ' days' : '');
     const text = p.tagline || p.description || '';
     const features = (p.features || []).slice(0, 3);
@@ -463,7 +463,7 @@
     if (section && !section.querySelector('.sp-pkg-home-foot')) {
       const foot = document.createElement('div');
       foot.className = 'sp-pkg-home-foot';
-      foot.innerHTML = '<a href="packages.htm" class="sp-pkg-all">Compare all packages and what they include →</a>';
+      foot.innerHTML = '<a href="packages" class="sp-pkg-all">Compare all packages and what they include →</a>';
       grid.after(foot);
     }
 
@@ -471,7 +471,7 @@
       const btn = e.target.closest('[data-home-add]');
       if (!btn) return;
       e.preventDefault();
-      if (btn.classList.contains('is-added')) { window.location.href = 'cart.htm'; return; }
+      if (btn.classList.contains('is-added')) { window.location.href = 'cart'; return; }
       const slug = btn.getAttribute('data-home-add');
       const before = btn.textContent;
       btn.textContent = 'Adding…';

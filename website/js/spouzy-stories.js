@@ -1,8 +1,8 @@
 /**
  * SPOUZY client stories (loaded by spouzy-content.js where needed)
- *   - index.htm:                the "Real Transformations" carousel shows approved stories only
+ *   - /:                the "Client Stories" carousel shows approved stories only
  *   - any page with #spStoriesList / #spShareStorySection: all approved stories + "Share your story"
- *   - account.htm:              My stories (share, see the status, edit, withdraw)
+ *   - account:              My stories (share, see the status, edit, withdraw)
  * Sharing needs a customer login. The website shows only the first and last letters of the name
  * ("Rohit & Priya S." -> "R***t & P***a S."), or "Anonymous". Every story is read by the team first.
  */
@@ -166,7 +166,7 @@
     if (mine.ok) return mine.data;
     const acc = await loadShop();
     if (!acc) {
-      window.location.href = 'register.htm?next=' + encodeURIComponent('account.htm#stories');
+      window.location.href = 'register?next=' + encodeURIComponent('account#stories');
       return null;
     }
     const user = await acc.requireLogin({}, { context: 'story' });
@@ -232,7 +232,7 @@
         '<p class="sp-story-shown">Shown on the website as: <strong data-shown></strong></p>' +
         '<div class="sp-form-group-modern"><label class="sp-form-label-modern" for="spStTag">A short detail <span class="sp-opt">(optional)</span></label>' +
           '<input class="sp-form-input-modern" id="spStTag" name="tag_line" maxlength="120" value="' + esc(s.tag_line || '') + '" placeholder="e.g. Married 6 years, or Engaged couple"></div>' +
-        (s.id ? '' : '<label class="sp-story-check sp-story-consent"><input type="checkbox" name="consent" required><span>I give SPOUZY permission to publish my story as described in the <a href="privacy-policy.htm#stories" target="_blank" rel="noopener">Privacy Policy</a>, without my full name. I can edit or withdraw it any time. <span class="sp-req">*</span></span></label>') +
+        (s.id ? '' : '<label class="sp-story-check sp-story-consent"><input type="checkbox" name="consent" required><span>I give SPOUZY permission to publish my story as described in the <a href="privacy-policy#stories" target="_blank" rel="noopener">Privacy Policy</a>, without my full name. I can edit or withdraw it any time. <span class="sp-req">*</span></span></label>') +
         '<p class="sp-form-error" data-story-error hidden></p>' +
         '<button type="submit" class="sp-cta-primary sp-auth-submit"><span>' + (s.id ? 'Save and send for review' : 'Send my story') + '</span><span class="arrow">↗</span></button>' +
         '<p class="sp-auth-help">Please do not name a doctor or share medical details you would not want others to read.</p>' +
@@ -303,7 +303,7 @@
         '<div class="sp-story-thanks">' +
           '<div class="sp-gate-icon" aria-hidden="true"><i class="fa fa-check"></i></div>' +
           '<h2 id="spStoryTitle">Thank you for sharing</h2>' +
-          '<p class="sp-gate-sub">Our team will read your story and publish it soon. It will show as <strong>' + esc(r.data.shown_as) + '</strong>. You can see its status, edit it or withdraw it in <a href="account.htm#stories">My account → My stories</a>.</p>' +
+          '<p class="sp-gate-sub">Our team will read your story and publish it soon. It will show as <strong>' + esc(r.data.shown_as) + '</strong>. You can see its status, edit it or withdraw it in <a href="account#stories">My account → My stories</a>.</p>' +
           '<button type="button" class="sp-cta-primary sp-auth-submit" data-close><span>Done</span><span class="arrow">↗</span></button>' +
         '</div>';
       body.querySelector('[data-close]').addEventListener('click', closeModal);

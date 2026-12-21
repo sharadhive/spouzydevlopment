@@ -82,7 +82,7 @@ const HeroBanner = sequelize.define('HeroBanner', {
   headline_emphasis: { type: DataTypes.STRING(255) },
   description: { type: DataTypes.TEXT, allowNull: false },
   cta_label: { type: DataTypes.STRING(100), defaultValue: 'Book Private Consultation' },
-  cta_url: { type: DataTypes.STRING(255), defaultValue: 'book-appoinment.htm' },
+  cta_url: { type: DataTypes.STRING(255), defaultValue: 'book-appointment' },
   secondary_cta_label: { type: DataTypes.STRING(100) },
   secondary_cta_url: { type: DataTypes.STRING(255) },
   image_path: { type: DataTypes.STRING(255), allowNull: false },
@@ -633,6 +633,62 @@ const Offer = sequelize.define('Offer', {
   sort_order: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
 }, { tableName: 'offers', indexes: [{ fields: ['is_active', 'start_date', 'end_date'] }] });
 
+// Webinars & Trainings: public events supporting both online sessions and in-person venues,
+// optional right-side announcement popup controls, and draft/publish/cancel/archive lifecycle.
+const TrainingEvent = sequelize.define('TrainingEvent', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  title: { type: DataTypes.STRING(160), allowNull: false },
+  slug: { type: DataTypes.STRING(180), allowNull: false, unique: true },
+  subtitle: { type: DataTypes.STRING(240) },
+  event_type: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'webinar' }, // webinar | training
+  delivery_mode: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'online' }, // online | offline
+  short_description: { type: DataTypes.STRING(500), allowNull: false },
+  description_html: { type: DataTypes.TEXT },
+  banner_image_path: { type: DataTypes.STRING(255) },
+  banner_image_alt: { type: DataTypes.STRING(180) },
+  start_at: { type: DataTypes.DATE, allowNull: false },
+  end_at: { type: DataTypes.DATE, allowNull: false },
+  timezone: { type: DataTypes.STRING(64), allowNull: false, defaultValue: 'Asia/Kolkata' },
+  is_free: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  price_minor: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  currency: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'INR' },
+  speaker_name: { type: DataTypes.STRING(120) },
+  speaker_role: { type: DataTypes.STRING(120) },
+  registration_url: { type: DataTypes.STRING(500) },
+  cta_label: { type: DataTypes.STRING(50) },
+  online_platform: { type: DataTypes.STRING(100) },
+  meeting_url: { type: DataTypes.STRING(500) },
+  meeting_visibility: { type: DataTypes.STRING(30), allowNull: false, defaultValue: 'after_registration' }, // after_registration | public
+  joining_instructions: { type: DataTypes.STRING(1000) },
+  venue_name: { type: DataTypes.STRING(160) },
+  venue_address: { type: DataTypes.STRING(400) },
+  venue_city: { type: DataTypes.STRING(80) },
+  venue_state: { type: DataTypes.STRING(80) },
+  venue_map_url: { type: DataTypes.STRING(500) },
+  venue_notes: { type: DataTypes.STRING(500) },
+  capacity: { type: DataTypes.INTEGER },
+  seats_label: { type: DataTypes.STRING(80) },
+  target_audience: { type: DataTypes.STRING(200) },
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'draft' }, // draft | published | cancelled | archived
+  is_hidden: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  is_featured: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  popup_enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  popup_priority: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  popup_start_at: { type: DataTypes.DATE },
+  popup_end_at: { type: DataTypes.DATE },
+  published_at: { type: DataTypes.DATE },
+  is_demo: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+  created_by_user_id: { type: DataTypes.INTEGER, references: { model: 'users', key: 'id' }, onDelete: 'SET NULL' },
+  updated_by_user_id: { type: DataTypes.INTEGER, references: { model: 'users', key: 'id' }, onDelete: 'SET NULL' },
+}, {
+  tableName: 'training_events',
+  indexes: [
+    { fields: ['status', 'is_hidden', 'start_at'] },
+    { fields: ['event_type', 'delivery_mode'] },
+    { fields: ['popup_enabled', 'popup_priority'] }
+  ]
+});
+
 // ============================================================================
 // 12b. BILLS (INVOICES) & SAVED BILL DETAILS
 // ============================================================================
@@ -755,6 +811,108 @@ const ChatMessage = sequelize.define('ChatMessage', {
   matched: { type: DataTypes.BOOLEAN },                                           // for user messages: did the assistant understand?
   sent_at: { type: DataTypes.DATE(3), allowNull: false },
 }, { tableName: 'chat_messages', updatedAt: false, indexes: [{ fields: ['conversation_id', 'sent_at'] }, { fields: ['matched'] }] });
+
+// ============================================================================
+// SPOUZY SECURE CHAT (own chat system: clients <-> SPOUZY team, pre-counselling assistant)
+// Message text, assistant answers and pre-counselling details are stored encrypted (AES-256-GCM).
+// Photos and videos are encrypted files on disk (storage/secure-chat), never in the database.
+// ============================================================================
+const SecureChatThread = sequelize.define('SecureChatThread', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  user_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' }, onDelete: 'CASCADE' },
+  status: { type: DataTypes.STRING(20), allowNull: false, defaultValue: 'bot' },    // bot | waiting | active | closed
+  service_slug: { type: DataTypes.STRING(50) },
+  assigned_user_id: { type: DataTypes.INTEGER },                                   // team member handling the chat
+  state_enc: { type: DataTypes.TEXT },                                             // encrypted assistant state + pre-counselling answers
+  urgent: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },       // safety words were used
+  last_message_at: { type: DataTypes.DATE(3) },
+  last_message_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  last_sender: { type: DataTypes.STRING(10) },
+  last_user_message_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  last_team_message_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },  // staff or assistant
+  user_delivered_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },     // client's app received up to
+  user_read_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },          // client read up to
+  team_delivered_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  team_read_id: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  waiting_since: { type: DataTypes.DATE },
+  alert_sent_at: { type: DataTypes.DATE },
+  closed_at: { type: DataTypes.DATE },
+  version: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },          // changes on every update (live refresh)
+}, { tableName: 'secure_chat_threads', indexes: [{ fields: ['user_id'] }, { fields: ['status'] }, { fields: ['last_message_at'] }, { fields: ['updated_at'] }] });
+
+const SecureChatMessage = sequelize.define('SecureChatMessage', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  thread_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'secure_chat_threads', key: 'id' }, onDelete: 'CASCADE' },
+  sender_type: { type: DataTypes.STRING(10), allowNull: false },                   // user | staff | bot | system
+  sender_id: { type: DataTypes.INTEGER },
+  kind: { type: DataTypes.STRING(10), allowNull: false, defaultValue: 'text' },     // text | media | options | plans | system
+  body_enc: { type: DataTypes.TEXT, allowNull: false },                            // encrypted JSON
+  media_uuid: { type: DataTypes.STRING(36) },
+}, { tableName: 'secure_chat_messages', updatedAt: false, indexes: [{ fields: ['thread_id', 'id'] }] });
+
+const SecureChatMedia = sequelize.define('SecureChatMedia', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  uuid: { type: DataTypes.STRING(36), allowNull: false, unique: true },
+  thread_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'secure_chat_threads', key: 'id' }, onDelete: 'CASCADE' },
+  message_id: { type: DataTypes.INTEGER },
+  uploader_type: { type: DataTypes.STRING(10), allowNull: false },                 // user | staff
+  uploader_id: { type: DataTypes.INTEGER },
+  kind: { type: DataTypes.STRING(10), allowNull: false },                          // image | video
+  mime: { type: DataTypes.STRING(50), allowNull: false },
+  size: { type: DataTypes.INTEGER, allowNull: false },
+  key_enc: { type: DataTypes.TEXT, allowNull: false },                             // the file's own key, encrypted
+  iv: { type: DataTypes.STRING(32), allowNull: false },
+  tag: { type: DataTypes.STRING(40), allowNull: false },
+  view_limit: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },        // 0 = normal, 1 = view once, 2 = view twice
+  view_count: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+  status: { type: DataTypes.STRING(15), allowNull: false, defaultValue: 'stored' }, // stored | delivered | viewed | expired | deleted
+  delivered_to: { type: DataTypes.INTEGER },
+  delivered_at: { type: DataTypes.DATE },
+  expires_at: { type: DataTypes.DATE, allowNull: false },
+}, { tableName: 'secure_chat_media', indexes: [{ fields: ['thread_id'] }, { fields: ['status', 'expires_at'] }] });
+
+const SecureChatBlock = sequelize.define('SecureChatBlock', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  user_id: { type: DataTypes.INTEGER, allowNull: false, unique: true, references: { model: 'users', key: 'id' }, onDelete: 'CASCADE' },
+  blocked_by: { type: DataTypes.INTEGER },
+  reason: { type: DataTypes.STRING(255) },
+}, { tableName: 'secure_chat_blocks' });
+
+// Team app access: a sign-up with a company email waits until an administrator approves it
+const SecureChatTeamMember = sequelize.define('SecureChatTeamMember', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  user_id: { type: DataTypes.INTEGER, allowNull: false, unique: true, references: { model: 'users', key: 'id' }, onDelete: 'CASCADE' },
+  status: { type: DataTypes.STRING(15), allowNull: false, defaultValue: 'pending' }, // pending | approved | rejected | disabled
+  decided_by: { type: DataTypes.INTEGER },
+  decided_at: { type: DataTypes.DATE },
+  note: { type: DataTypes.STRING(255) },
+}, { tableName: 'secure_chat_team_members' });
+
+// Phone / computer notifications ("New message"): one row per device that switched them on
+const SecureChatPushSubscription = sequelize.define('SecureChatPushSubscription', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  user_id: { type: DataTypes.INTEGER, allowNull: false, references: { model: 'users', key: 'id' }, onDelete: 'CASCADE' },
+  app: { type: DataTypes.STRING(10), allowNull: false },                            // user | team
+  endpoint_hash: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+  endpoint: { type: DataTypes.TEXT, allowNull: false },
+  p256dh: { type: DataTypes.STRING(200), allowNull: false },
+  auth: { type: DataTypes.STRING(64), allowNull: false },
+  last_ok_at: { type: DataTypes.DATE },
+}, { tableName: 'secure_chat_push_subscriptions', indexes: [{ fields: ['user_id'] }, { fields: ['app'] }] });
+
+// One row: switches and texts set by the administrator, and the notification key pair
+const SecureChatSettings = sequelize.define('SecureChatSettings', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  enabled: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+  team_domains: { type: DataTypes.STRING(255), allowNull: false, defaultValue: 'spouzy.com' },
+  alert_minutes: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 10 },
+  media_days: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 7 },
+  hours_text: { type: DataTypes.STRING(150), allowNull: false, defaultValue: 'Monday to Saturday, 9 AM to 8 PM (IST)' },
+  alert_email: { type: DataTypes.STRING(191) },
+  vapid_public: { type: DataTypes.STRING(200) },
+  vapid_private_enc: { type: DataTypes.TEXT },
+  updated_by: { type: DataTypes.INTEGER },
+}, { tableName: 'secure_chat_settings' });
 
 const PaymentOrder = sequelize.define('PaymentOrder', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
@@ -892,6 +1050,15 @@ IdVerification.belongsTo(MediaAsset, { foreignKey: 'back_asset_id', as: 'back' }
 HomepageSection.hasMany(HomepageSectionHistory, { foreignKey: 'section_id', as: 'history' });
 HomepageSectionHistory.belongsTo(HomepageSection, { foreignKey: 'section_id' });
 HomepageSectionHistory.belongsTo(User, { foreignKey: 'changed_by_user_id', as: 'changed_by' });
+SecureChatThread.belongsTo(User, { foreignKey: 'user_id', as: 'customer' });
+SecureChatThread.belongsTo(User, { foreignKey: 'assigned_user_id', as: 'assigned_to', constraints: false });
+SecureChatThread.hasMany(SecureChatMessage, { foreignKey: 'thread_id', as: 'messages' });
+SecureChatMessage.belongsTo(SecureChatThread, { foreignKey: 'thread_id', as: 'thread' });
+SecureChatThread.hasMany(SecureChatMedia, { foreignKey: 'thread_id', as: 'media' });
+SecureChatTeamMember.belongsTo(User, { foreignKey: 'user_id', as: 'member' });
+SecureChatBlock.belongsTo(User, { foreignKey: 'user_id', as: 'customer' });
+TrainingEvent.belongsTo(User, { foreignKey: 'created_by_user_id', as: 'created_by' });
+TrainingEvent.belongsTo(User, { foreignKey: 'updated_by_user_id', as: 'updated_by' });
 
 module.exports = {
   sequelize,
@@ -931,6 +1098,7 @@ module.exports = {
   CartItem,
   PackageOrder,
   Offer,
+  TrainingEvent,
   Invoice,
   BillingProfile,
   CustomerBillingDetail,
@@ -939,6 +1107,13 @@ module.exports = {
   CustomerActivity,
   ChatConversation,
   ChatMessage,
+  SecureChatThread,
+  SecureChatMessage,
+  SecureChatMedia,
+  SecureChatBlock,
+  SecureChatTeamMember,
+  SecureChatPushSubscription,
+  SecureChatSettings,
   SiteSetting,
   AuditLog,
   HomepageSection,

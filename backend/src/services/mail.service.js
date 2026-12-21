@@ -305,6 +305,10 @@ const CODE_TEXT = {
   login: {
     subject: code => `${code} is your SPOUZY login code`,
     intro: 'Use this code to log in to your SPOUZY account:'
+  },
+  team_signup: {
+    subject: code => `${code} is your SPOUZY Secure Chat team code`,
+    intro: 'Use this code to confirm your company email for SPOUZY Secure Chat (team). After that, an administrator approves your access:'
   }
 };
 
@@ -336,6 +340,18 @@ function staffLoginEmail({ name, email, password, adminUrl, isNew }) {
   });
   const text = `${hello}\n\n${intro}\n\nLogin page: ${adminUrl}\nEmail: ${email}\nPassword: ${password}\n\nOnly the administrator can change this password. Please keep it private and delete this email after you have saved the password safely.\n\nSPOUZY`;
   return { subject: 'Your SPOUZY admin login details', text, html };
+}
+
+/** A short notice email: a title, a few lines of text and one button (used by SPOUZY Secure Chat) */
+function noticeEmail({ title, lines = [], buttonLabel, buttonUrl }) {
+  const html = layout({
+    preheader: lines[0] || title,
+    title,
+    bodyHtml: lines.map(l => `<p style="margin:0 0 12px;">${esc(l)}</p>`).join('') +
+      (buttonUrl ? `<p style="margin:18px 0 6px;text-align:center;"><a href="${esc(buttonUrl)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#481E28;color:#FFFFFF;text-decoration:none;font-weight:bold;">${esc(buttonLabel || 'Open')}</a></p>` : '')
+  });
+  const text = `${lines.join('\n\n')}${buttonUrl ? `\n\n${buttonLabel || 'Open'}: ${buttonUrl}` : ''}\n\nSPOUZY`;
+  return { subject: title, text, html };
 }
 
 function testEmail({ c }) {
@@ -521,6 +537,8 @@ module.exports = {
   send,
   codeEmail,
   staffLoginEmail,
+  noticeEmail,
+  siteUrl,
   getForAdmin,
   saveFromAdmin,
   sendTest,

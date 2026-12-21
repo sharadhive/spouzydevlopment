@@ -231,6 +231,22 @@ async function build(user, rawDays, can) {
     out.applications = { ...apps, byDay };
   }
 
+  // ---------------------------------------------------------------- webinars & trainings
+  if (can('events:view') && models.TrainingEvent) {
+    const now = new Date();
+    const rows = await models.TrainingEvent.findAll({
+      where: { status: { [Op.ne]: 'archived' } },
+      attributes: ['status', 'is_hidden', 'event_type', 'delivery_mode', 'end_at']
+    });
+    out.events = {
+      total: rows.length,
+      published: rows.filter(r => r.status === 'published' && !r.is_hidden).length,
+      upcoming: rows.filter(r => r.status === 'published' && !r.is_hidden && new Date(r.end_at) >= now).length,
+      byType: countBy(rows, r => r.event_type),
+      byMode: countBy(rows, r => r.delivery_mode)
+    };
+  }
+
   return out;
 }
 

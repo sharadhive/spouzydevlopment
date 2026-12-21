@@ -72,7 +72,7 @@ const server = app.listen(0, async () => {
       practice_status: 'Private Practice & Visiting Consultant',
       experience_years: '14 years',
       institution_name: 'Kulkarni Clinic & PSG Partner',
-      specialisation: 'Intimate Aesthetics & Reproductive Medicine',
+      specialisation: 'Women’s & Men’s Health & Reproductive Medicine',
       primary_qualification: 'MBBS, MS',
       primary_college: 'Grant Government Medical College',
       primary_year: '2008',

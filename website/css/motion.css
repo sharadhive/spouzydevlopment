@@ -261,6 +261,11 @@
 #questions details:is(:hover,:focus-visible) summary span:first-child{color:#fff7ed !important}
 #questions details:is(:hover,:focus-visible) summary span:last-child{color:#f3cdb3 !important}
 #questions details:is(:hover,:focus-visible) p{color:#f7e6df !important}
+/* FAQ answers loaded from the admin (text sits directly in .sp-faq-answer, not only in <p>) */
+#questions details:is(:hover,:focus-visible) .sp-faq-q{color:#fff7ed !important}
+#questions details:is(:hover,:focus-visible) .sp-faq-answer,
+#questions details:is(:hover,:focus-visible) .sp-faq-answer :is(p,li,span,strong,b,em,h4,small){color:#f7e6df !important}
+#questions details:is(:hover,:focus-visible) .sp-faq-answer a{color:#ffcdb2 !important}
 
 /* Image zoom in care-card */
 .care-media img{transition:scale 4s ease}.care-card:is(:hover,:focus-visible) .care-media img{scale:1.09}

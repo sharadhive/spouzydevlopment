@@ -244,7 +244,8 @@
 
   // Testimonial Carousel — Smooth Automatic Horizontal Slider
   // The cards are filled in from the admin by js/spouzy-stories.js, which fires "spouzy:testimonials-updated".
-  const testiSection = one('[aria-label="Client Testimonials"]');
+  // found by its section key (its visible label can be renamed in the admin or the wording)
+  const testiSection = one('[data-section-key="testimonials"]') || one('[aria-label="Client Stories"]') || one('[aria-label="Client Testimonials"]');
   if (testiSection) {
     const track = testiSection.querySelector('.sp-testimonials-track');
     const dotsBox = testiSection.querySelector('.sp-testi-dots');

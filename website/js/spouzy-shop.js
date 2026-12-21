@@ -1,6 +1,6 @@
 /**
  * SPOUZY customer accounts, packages, cart and checkout.
- * Pages: register.htm (login), create-account.htm (sign up), packages.htm, cart.htm, account.htm.
+ * Pages: register (login), create-account (sign up), packages, cart, account.
  * Prices always come from the server. Paid checkout opens only when the admin has switched on
  * the payment driver; until then the cart shows "Online payment coming soon".
  */
@@ -55,10 +55,10 @@
   function param(name) {
     return new URLSearchParams(window.location.search).get(name);
   }
-  /** Only allow redirects to our own pages, e.g. "cart.htm" or "packages.htm?x=1" */
+  /** Only allow redirects to our own pages, e.g. "cart" or "packages?x=1" */
   function safeNext() {
     const n = param('next') || '';
-    return /^[a-z0-9-]+\.htm(\?[a-z0-9=&_%.-]*)?(#[a-z0-9-]*)?$/i.test(n) ? n : '';
+    return /^(\/|[a-z0-9-]+(\.htm)?)(\?[a-z0-9=&_%.-]*)?(#[a-z0-9-]*)?$/i.test(n) ? n : '';
   }
 
   async function ensureCsrf() {
@@ -126,7 +126,7 @@
   async function logout() {
     await api('POST', '/auth/logout', {});
     document.cookie = 'spouzy_customer=; Max-Age=0; path=/';
-    window.location.href = 'index.htm';
+    window.location.href = '/';
   }
   window.SpouzyShopLogout = logout;
 
@@ -159,10 +159,10 @@
     if (pending) {
       storage(s => s.removeItem(PENDING_KEY));
       await api('POST', '/customer/cart', { packageSlug: pending });
-      window.location.href = 'cart.htm';
+      window.location.href = 'cart';
       return;
     }
-    window.location.href = safeNext() || (isNewAccount ? 'packages.htm?welcome=1' : 'account.htm');
+    window.location.href = safeNext() || (isNewAccount ? 'packages?welcome=1' : 'account');
   }
 
   function setBusy(btn, busy, label) {
@@ -239,7 +239,7 @@
 
     const me = await getMe();
     if (me) {
-      notice(noticeEl, 'You are logged in as <strong>' + esc(me.name || me.email) + '</strong>. <a href="account.htm">Go to My Account</a> · <a href="packages.htm">View packages</a> · <a href="#" data-logout>Log out</a>', 'success');
+      notice(noticeEl, 'You are logged in as <strong>' + esc(me.name || me.email) + '</strong>. <a href="account">Go to My Account</a> · <a href="packages">View packages</a> · <a href="#" data-logout>Log out</a>', 'success');
       const lo = noticeEl.querySelector('[data-logout]');
       if (lo) lo.addEventListener('click', e => { e.preventDefault(); logout(); });
     }
@@ -287,7 +287,7 @@
       if (el) el.textContent = '';
     }));
     getMe().then(me => {
-      if (me) notice(noticeEl, 'You already have an account and are logged in as <strong>' + esc(me.name || me.email) + '</strong>. <a href="account.htm">Go to My Account</a>', 'success');
+      if (me) notice(noticeEl, 'You already have an account and are logged in as <strong>' + esc(me.name || me.email) + '</strong>. <a href="account">Go to My Account</a>', 'success');
     });
 
     form.addEventListener('submit', async e => {
@@ -340,7 +340,7 @@
         if (!v || !v.ok) {
           setBusy(btn, false);
           errorEl.innerHTML = v && v.status === 409
-            ? esc(v.message) + ' <a href="register.htm' + (safeNext() ? '?next=' + encodeURIComponent(safeNext()) : '') + '">Log in instead</a>'
+            ? esc(v.message) + ' <a href="register' + (safeNext() ? '?next=' + encodeURIComponent(safeNext()) : '') + '">Log in instead</a>'
             : 'Your account is not created yet. Press "Create account" again to get a new code.';
           errorEl.hidden = false;
           return;
@@ -355,7 +355,7 @@
           // show the result on the account page (unless the customer is on the way to a cart or booking)
           if (!up.ok || (!safeNext() && !storage(s => s.getItem(PENDING_KEY)))) {
             if (window.SpouzyTracker) await window.SpouzyTracker.flushPreLogin();
-            window.location.href = 'account.htm#id-verification';
+            window.location.href = 'account#id-verification';
             return;
           }
         }
@@ -365,13 +365,13 @@
       setBusy(btn, false);
       showFieldErrors(form, r.errors);
       errorEl.innerHTML = esc(r.message || 'Could not create the account. Please try again.') +
-        (r.status === 409 ? ' <a href="register.htm' + (safeNext() ? '?next=' + encodeURIComponent(safeNext()) : '') + '">Log in instead</a>' : '');
+        (r.status === 409 ? ' <a href="register' + (safeNext() ? '?next=' + encodeURIComponent(safeNext()) : '') + '">Log in instead</a>' : '');
       errorEl.hidden = false;
     });
   }
 
   // ---------------------------------------------------------------------------
-  // Package cards (packages.htm and account.htm)
+  // Package cards (packages and account)
   // ---------------------------------------------------------------------------
   function packageMeta(p) {
     const parts = [];
@@ -409,12 +409,12 @@
       btn.addEventListener('click', async () => {
         const slug = btn.getAttribute('data-add-package');
         if (btn.classList.contains('is-added')) {
-          window.location.href = 'cart.htm';
+          window.location.href = 'cart';
           return;
         }
         if (!state.loggedIn) {
           storage(s => s.setItem(PENDING_KEY, slug));
-          window.location.href = 'register.htm?next=cart.htm';
+          window.location.href = 'register?next=cart';
           return;
         }
         btn.disabled = true;
@@ -428,7 +428,7 @@
           if (state.onAdded) state.onAdded(r.data);
         } else if (r.status === 401) {
           storage(s => s.setItem(PENDING_KEY, slug));
-          window.location.href = 'register.htm?next=cart.htm';
+          window.location.href = 'register?next=cart';
         } else {
           btn.textContent = 'Try again';
           if (state.noticeEl) notice(state.noticeEl, esc(r.message || 'Could not add the package.'), 'error');
@@ -446,7 +446,7 @@
   async function renderPackageGrid(container, opts) {
     const [list, me] = await Promise.all([api('GET', '/packages'), getMe()]);
     if (!list.ok) {
-      container.innerHTML = '<div class="sp-shop-notice is-error">Packages could not be loaded. Please refresh the page or <a href="contactus.htm">contact us</a>.</div>';
+      container.innerHTML = '<div class="sp-shop-notice is-error">Packages could not be loaded. Please refresh the page or <a href="contact">contact us</a>.</div>';
       return;
     }
     const data = list.data;
@@ -495,7 +495,7 @@
     });
     wireAddButtons(container, state);
 
-    // packages.htm#pkg-<slug> (links from the homepage cards and offers): show and highlight that package
+    // packages#pkg-<slug> (links from the homepage cards and offers): show and highlight that package
     const target = window.location.hash && window.location.hash.indexOf('#pkg-') === 0 ? document.getElementById(decodeURIComponent(window.location.hash.slice(1))) : null;
     if (target) {
       target.hidden = false;
@@ -543,9 +543,9 @@
       '<p>Our care team will contact you on WhatsApp to schedule your sessions. You can also message us now.</p>' +
       (extra || '') +
       '<div class="sp-shop-actions">' +
-        (free ? '<a class="sp-cta-primary" href="book-appoinment.htm?type=free"><span>Book your free consultation</span><span class="arrow">↗</span></a>' : '') +
+        (free ? '<a class="sp-cta-primary" href="book-appointment?type=free"><span>Book your free consultation</span><span class="arrow">↗</span></a>' : '') +
         '<a class="sp-auth-secondary" href="' + esc(wa) + '" target="_blank" rel="noopener">Message us on WhatsApp ↗</a>' +
-        '<a class="sp-auth-secondary" href="account.htm#orders">View my orders ↗</a>' +
+        '<a class="sp-auth-secondary" href="account#orders">View my orders ↗</a>' +
       '</div></div>';
     announceCart(0);
     window.scrollTo({ top: app.getBoundingClientRect().top + window.scrollY - 120, behavior: 'smooth' });
@@ -560,9 +560,9 @@
         '<h2>Log in to see your cart</h2>' +
         '<p>Your cart is saved to your account, so you can continue on any device.</p>' +
         '<div class="sp-shop-actions">' +
-          '<a class="sp-cta-primary" href="register.htm?next=cart.htm"><span>Log in</span><span class="arrow">↗</span></a>' +
-          '<a class="sp-auth-secondary" href="create-account.htm?next=cart.htm">Create a free account ↗</a>' +
-          '<a class="sp-auth-secondary" href="packages.htm">Browse packages ↗</a>' +
+          '<a class="sp-cta-primary" href="register?next=cart"><span>Log in</span><span class="arrow">↗</span></a>' +
+          '<a class="sp-auth-secondary" href="create-account?next=cart">Create a free account ↗</a>' +
+          '<a class="sp-auth-secondary" href="packages">Browse packages ↗</a>' +
         '</div></div>';
       return;
     }
@@ -585,7 +585,7 @@
       if (!cart.items.length) {
         app.innerHTML = (message ? '<div class="sp-shop-notice is-' + messageTone + '">' + message + '</div>' : '') +
           '<div class="sp-shop-empty"><h2>Your cart is empty</h2><p>Browse our care packages to get started.</p>' +
-          '<div class="sp-shop-actions"><a class="sp-cta-primary" href="packages.htm"><span>View packages</span><span class="arrow">↗</span></a></div></div>';
+          '<div class="sp-shop-actions"><a class="sp-cta-primary" href="packages"><span>View packages</span><span class="arrow">↗</span></a></div></div>';
         return;
       }
       const payOn = cart.payment && cart.payment.enabled;
@@ -622,7 +622,7 @@
         '<textarea class="sp-form-textarea-modern" id="spCartNote" rows="2" maxlength="1000" placeholder="e.g. preferred days or times, language">' + esc(note) + '</textarea></div>' +
         (!payOn && cart.has_paid ? '<div class="sp-shop-notice is-info"><strong>Online payment is coming soon.</strong> Your cart is saved to your account; you can check out as soon as online payment goes live.' +
           (cart.has_free ? ' The free package can be claimed right away.' : '') + '</div>' : '') +
-        '<div class="sp-shop-actions">' + actions + '<a class="sp-auth-secondary" href="packages.htm">Continue browsing ↗</a></div>';
+        '<div class="sp-shop-actions">' + actions + '<a class="sp-auth-secondary" href="packages">Continue browsing ↗</a></div>';
 
       const noteEl = document.getElementById('spCartNote');
       noteEl.addEventListener('input', () => { note = noteEl.value; });
@@ -798,7 +798,7 @@
       setBusy(btn, false);
       if (!r.ok) return gateError(body, esc(r.message || 'Please try again.'));
       if (r.data.exists && !r.data.can_login) {
-        return gateError(body, 'This email cannot be used for booking. Please use a different email or <a href="contactus.htm">contact us</a>.');
+        return gateError(body, 'This email cannot be used for booking. Please use a different email or <a href="contact">contact us</a>.');
       }
       if (r.data.exists) {
         gateLogin({
@@ -885,7 +885,7 @@
         '<div class="sp-password-row"><input class="sp-form-input-modern" type="password" id="spGatePw2" name="password" autocomplete="new-password">' +
         '<button type="button" class="sp-password-toggle" data-toggle-password="spGatePw2" aria-label="Show password">Show</button></div>' +
         '<small class="sp-field-hint">At least 8 characters, with an upper-case letter, a lower-case letter and a number.</small><small class="sp-field-error" data-error-for="password"></small></div>' +
-        '<label class="sp-auth-consent"><input type="checkbox" name="consent"><span>I agree to the <a href="terms.htm" target="_blank">Terms of Use</a> and <a href="privacy-policy.htm" target="_blank">Privacy Policy</a>.</span></label>' +
+        '<label class="sp-auth-consent"><input type="checkbox" name="consent"><span>I agree to the <a href="terms" target="_blank">Terms of Use</a> and <a href="privacy-policy" target="_blank">Privacy Policy</a>.</span></label>' +
         '<small class="sp-field-error" data-error-for="consent"></small>' +
         '<p class="sp-auth-help" style="text-align:left;margin:4px 0 12px;">While you are logged in we keep a record of the pages you open and the actions you take on this website (never what you type) so our care team can help you.</p>' +
         '<p class="sp-form-error" data-gate-error hidden></p>' +
@@ -1187,7 +1187,7 @@
       const r = await api('POST', '/auth/customer/login/code', { identifier });
       setBusy(btn, false);
       if (!r.ok) {
-        if (r.status === 404) return gateError(body, esc(r.message) + ' <a href="create-account.htm">Create a free account</a>');
+        if (r.status === 404) return gateError(body, esc(r.message) + ' <a href="create-account">Create a free account</a>');
         return gateError(body, esc(r.message || 'Could not send the code. Please try again.'));
       }
       const source = gateState.context === 'booking' ? 'Booking page' : (gateState.context === 'login-code' ? 'Login page' : 'Login popup');
@@ -1259,8 +1259,8 @@
     if (user) {
       bar.className = 'sp-booking-account is-in';
       bar.innerHTML = '<div><strong>Booking as ' + esc(user.name || user.email) + '</strong>' +
-        '<span>Your name, email and mobile come from your account and are locked. <a href="account.htm">Change them in My Account</a>.</span></div>' +
-        '<div class="sp-booking-account-actions"><a href="account.htm#appointments">My appointments</a><a href="#" data-booking-logout>Not you? Log out</a></div>';
+        '<span>Your name, email and mobile come from your account and are locked. <a href="account">Change them in My Account</a>.</span></div>' +
+        '<div class="sp-booking-account-actions"><a href="account#appointments">My appointments</a><a href="#" data-booking-logout>Not you? Log out</a></div>';
       const lo = bar.querySelector('[data-booking-logout]');
       lo.addEventListener('click', async e => {
         e.preventDefault();
@@ -1311,7 +1311,7 @@
     if (!app) return;
     const me = await getMe();
     if (!me) {
-      window.location.replace('register.htm?next=account.htm');
+      window.location.replace('register?next=account');
       return;
     }
     const [profileRes, ordersRes, apptRes, billsRes] = await Promise.all([api('GET', '/customer/profile'), api('GET', '/customer/orders'), api('GET', '/customer/appointments'), api('GET', '/customer/invoices')]);
@@ -1325,7 +1325,7 @@
             '<div><strong>' + esc(b.invoice_no) + '</strong><small>' + esc(formatDate(b.sent_at || b.issued_at)) + '</small></div>' +
             '<div class="sp-order-items">' + esc((b.items || []).join(', ')) + (b.is_new ? ' <span class="sp-bill-new">New</span>' : '') + '</div>' +
             '<div class="sp-order-total">' + inr(b.total_inr) + '</div>' +
-            '<div><a class="sp-bill-open" href="invoice.htm?id=' + encodeURIComponent(b.id) + '">View bill ↗</a></div>' +
+            '<div><a class="sp-bill-open" href="invoice?id=' + encodeURIComponent(b.id) + '">View bill ↗</a></div>' +
           '</div>').join('') + '</div>'
       : '<p>No bills yet. After a payment, the SPOUZY team sends your bill here; you can view it, print it or save it as PDF.</p>';
     const appts = apptRes.ok ? apptRes.data : [];
@@ -1340,7 +1340,7 @@
             '<div class="sp-order-total">' + (o.total_minor ? inr(o.total_inr) : 'Free') + '</div>' +
             '<div><span class="sp-order-status is-' + esc(o.status) + '">' + esc(ORDER_LABELS[o.status] || o.status) + '</span></div>' +
           '</div>').join('') + '</div>'
-      : '<p>You have no orders yet. <a href="packages.htm">Browse packages</a> or <a href="book-appoinment.htm?type=free">book a free consultation</a>.</p>';
+      : '<p>You have no orders yet. <a href="packages">Browse packages</a> or <a href="book-appointment?type=free">book a free consultation</a>.</p>';
 
     const APPT_LABELS = { hold: 'Awaiting payment', confirmed: 'Confirmed', rescheduled: 'Rescheduled', completed: 'Completed', cancelled: 'Cancelled', no_show: 'Missed' };
     const MODE_LABELS = { video: 'Video / audio', phone: 'Phone', 'in-person': 'In person' };
@@ -1362,16 +1362,16 @@
 
     app.innerHTML =
       '<div class="sp-account-shortcuts">' +
-        '<a href="packages.htm"><strong>Packages</strong><span>Choose a care package</span></a>' +
-        '<a href="cart.htm"><strong>Cart</strong><span data-cart-count-text>View your cart</span></a>' +
+        '<a href="packages"><strong>Packages</strong><span>Choose a care package</span></a>' +
+        '<a href="cart"><strong>Cart</strong><span data-cart-count-text>View your cart</span></a>' +
         '<a href="#stories"><strong>My stories</strong><span data-my-stories-count>Share your experience</span></a>' +
         '<a href="#bills"><strong>My bills</strong><span>' + (newBills ? newBills + ' new bill' + (newBills > 1 ? 's' : '') : (bills.length ? bills.length + ' bill' + (bills.length > 1 ? 's' : '') : 'Your payment bills')) + '</span></a>' +
-        '<a href="book-appoinment.htm"><strong>Book a session</strong><span>Free or paid consultation</span></a>' +
+        '<a href="book-appointment"><strong>Book a session</strong><span>Free or paid consultation</span></a>' +
         '<a href="' + esc(waLink('Hello SPOUZY, I have a question about my account (' + (profile.email || '') + ').')) + '" target="_blank" rel="noopener"><strong>WhatsApp us</strong><span>Talk to the care team</span></a>' +
       '</div>' +
       '<section id="appointments" class="sp-account-section"><h2>My appointments</h2>' + apptHtml +
-        '<div class="sp-shop-actions"><a class="sp-cta-primary" href="book-appoinment.htm"><span>Book an appointment</span><span class="arrow">↗</span></a>' +
-        '<a class="sp-auth-secondary" href="book-appoinment.htm?type=free">Book a free consultation ↗</a></div></section>' +
+        '<div class="sp-shop-actions"><a class="sp-cta-primary" href="book-appointment"><span>Book an appointment</span><span class="arrow">↗</span></a>' +
+        '<a class="sp-auth-secondary" href="book-appointment?type=free">Book a free consultation ↗</a></div></section>' +
       '<section id="id-verification" class="sp-account-section"><h2>Student &amp; ex-servicemen benefit</h2><div id="spMyVerification"><div class="sp-shop-loading">Loading…</div></div></section>' +
       '<section id="orders" class="sp-account-section"><h2>My orders</h2>' + ordersHtml + '</section>' +
       '<section id="bills" class="sp-account-section"><h2>My bills' + (newBills ? ' <span class="sp-bill-new">' + newBills + ' new</span>' : '') + '</h2>' + billsHtml + '</section>' +

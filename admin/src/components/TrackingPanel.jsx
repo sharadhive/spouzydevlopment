@@ -7,7 +7,7 @@ const LABELS = [
   ['payment', 'Payment done'],
   ['lead', 'Enquiry / free consultation'],
   ['signup', 'Account created'],
-  ['whatsapp', 'WhatsApp button clicked'],
+  ['whatsapp', 'Chat opened (SPOUZY Secure Chat)'],
   ['call', 'Call button clicked']
 ];
 

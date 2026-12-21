@@ -21,7 +21,8 @@ const ROLE_DEFINITIONS = [
       'scheduling:view', 'scheduling:edit',
       'practitioners:view',
       'orders:view', 'orders:edit', 'packages:view',
-      'offers:view'
+      'offers:view',
+      'events:view'
     ]
   },
   {
@@ -34,7 +35,8 @@ const ROLE_DEFINITIONS = [
       'scheduling:view', 'scheduling:edit',
       'appointments:view', 'appointments:edit', 'appointments:reschedule',
       'blogs:view', 'blogs:edit',
-      'moderation:view', 'moderation:edit'
+      'moderation:view', 'moderation:edit',
+      'events:view', 'events:create', 'events:edit', 'events:publish'
     ]
   },
   {
@@ -48,8 +50,15 @@ const ROLE_DEFINITIONS = [
       'media:view', 'media:edit',
       'settings:content',
       'packages:view',
-      'offers:view', 'offers:edit'
+      'offers:view', 'offers:edit',
+      'events:view', 'events:create', 'events:edit', 'events:publish', 'events:delete'
     ]
+  },
+  {
+    slug: 'chat_counsellor',
+    name: 'Secure Chat Counsellor',
+    description: 'SPOUZY Secure Chat team app only: reply to clients, see their chat history and details.',
+    permissions: ['securechat:use']
   },
   {
     slug: 'customer',
@@ -73,8 +82,11 @@ const ALL_PERMISSIONS = [
   'settings:content', 'settings:gateway', 'settings:mail', 'settings:tracking',
   'packages:view', 'packages:edit', 'orders:view', 'orders:edit',
   'offers:view', 'offers:edit',
+  'events:view', 'events:create', 'events:edit', 'events:publish', 'events:delete',
   // Student / ex-servicemen ID proofs: only administrators for now (add to a role later if the team grows)
   'verifications:view', 'verifications:edit',
+  // SPOUZY Secure Chat: use = team chat app; manage = approve team members and chat settings
+  'securechat:use', 'securechat:manage',
   'users:manage'
 ];
 
@@ -89,6 +101,12 @@ const ADDED_PERMISSIONS = {
   '20261120000007': {
     operations_staff: ['offers:view'],
     content_editor: ['offers:view', 'offers:edit']
+  },
+  // Webinars & Trainings: content team & clinical leadership manage sessions; operations team can view
+  '20261202000018': {
+    operations_staff: ['events:view'],
+    clinical_director: ['events:view', 'events:create', 'events:edit', 'events:publish'],
+    content_editor: ['events:view', 'events:create', 'events:edit', 'events:publish', 'events:delete']
   }
 };
 

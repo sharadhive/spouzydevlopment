@@ -1,16 +1,16 @@
 import React, { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { SectionsPanel, BannersPanel, TipsPanel } from '../components/content/HomepagePanels';
+import { TipsPanel } from '../components/content/HomepagePanels';
 import { BlogsPanel } from '../components/content/PublishingPanels';
 import { FaqsPanel } from '../components/content/FaqManager';
 import { StoriesPanel } from '../components/content/StoriesManager';
 import { SocialPanel, MediaPanel } from '../components/content/LibraryPanels';
 import HelpBox from '../components/HelpBox';
 
+// Homepage slides and section titles are fixed in the website's index.htm (owner, 5 Dec 2026),
+// so Hero Banners and Homepage Titles are no longer edited here.
 const TABS = [
-  { key: 'banners', label: 'Hero Banners', icon: 'fa-picture-o', perm: 'content:view', add: 'Add Banner' },
-  { key: 'sections', label: 'Homepage Titles', icon: 'fa-header', perm: 'content:view' },
   { key: 'tips', label: 'Relationship Tips', icon: 'fa-lightbulb-o', perm: 'content:view', add: 'Add Tip' },
   { key: 'blogs', label: 'Blog', icon: 'fa-newspaper-o', perm: 'blogs:view', add: 'New Article' },
   { key: 'faqs', label: 'FAQs', icon: 'fa-question-circle', perm: 'moderation:view', add: 'Add question' },
@@ -78,8 +78,6 @@ export default function ContentPage() {
       </div>
       {tab && <HelpBox key={`help-${tab}`} topic={`content.${tab}`} />}
 
-      {tab === 'banners' && <BannersPanel key="banners" {...panelProps} />}
-      {tab === 'sections' && <SectionsPanel key="sections" {...panelProps} />}
       {tab === 'tips' && <TipsPanel key="tips" {...panelProps} />}
       {tab === 'blogs' && <BlogsPanel key="blogs" {...panelProps} />}
       {tab === 'faqs' && <FaqsPanel key="faqs" {...panelProps} />}

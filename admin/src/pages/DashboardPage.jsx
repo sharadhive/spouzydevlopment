@@ -149,7 +149,7 @@ export default function DashboardPage() {
         )}
         {s.content && (
           <StatCard to="/content?tab=blogs" icon="fa-newspaper-o" tone="copper" value={s.content.blogsPublished}
-            label="Published articles" hint={`${s.content.blogsDraft} drafts · ${s.content.bannersActive} active banners`} />
+            label="Published articles" hint={`${s.content.blogsDraft} drafts`} />
         )}
       </div>
 

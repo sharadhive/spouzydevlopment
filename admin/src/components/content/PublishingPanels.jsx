@@ -7,7 +7,7 @@ import { errorText, ImageField, Toggle, FormActions, Thumb } from './common';
 import { useList, Loading } from './HomepagePanels';
 
 /* ------------------------------------------------------------------ */
-/* Blog articles (shown on blog.htm)                                    */
+/* Blog articles (shown on blog)                                    */
 /* ------------------------------------------------------------------ */
 const EMPTY_BLOG = { title: '', excerpt: '', body_html: '', category_id: '', cover_image: '', banner_image: '', thumbnail_image: '', show_in_banner: true, alt_text: '', author_name: 'Problem Solver Group (PSG)', is_published: false };
 
@@ -110,7 +110,7 @@ export function BlogsPanel({ onMessage, registerAdd }) {
                 <td>{a.view_count || 0}</td>
                 <td>
                   <div style={{ display: 'flex', gap: '6px' }}>
-                    {a.is_published && <a className="sp-btn sp-btn-outline sp-btn-sm" href={`/blog.htm?article=${encodeURIComponent(a.slug)}`} target="_blank" rel="noreferrer">View</a>}
+                    {a.is_published && <a className="sp-btn sp-btn-outline sp-btn-sm" href={`/blog?article=${encodeURIComponent(a.slug)}`} target="_blank" rel="noreferrer">View</a>}
                     {canEdit && <button className="sp-btn sp-btn-secondary sp-btn-sm" onClick={() => setEditing({ ...EMPTY_BLOG, ...a, category_id: a.category_id || '' })}>Edit</button>}
                     {canDelete && <button className="sp-btn sp-btn-outline sp-btn-sm" onClick={() => remove(a)}>Delete</button>}
                   </div>

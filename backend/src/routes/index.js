@@ -39,7 +39,9 @@ router.use('/media', mediaRoutes);
 // Admin API routes (protected)
 router.use('/packages', shopRoutes);
 router.use('/offers', offerRoutes);
+router.use('/events', require('./event.routes'));
 router.use('/customer', customerRoutes);
+router.use('/secure-chat', require('./secure-chat.routes'));
 router.use('/admin', adminRoutes);
 
 module.exports = router;

@@ -1,8 +1,8 @@
 /**
  * SPOUZY student / ex-servicemen ID verification (website side)
- *   - create-account.htm: optional "Student or ex-serviceman / defence?" box in the sign-up form.
+ *   - create-account: optional "Student or ex-serviceman / defence?" box in the sign-up form.
  *     The ID proof is uploaded right after the account is created (spouzy-shop.js calls SpouzyVerify.signup).
- *   - account.htm:        "Student & ex-servicemen benefit" section: status, the admin's message when an ID
+ *   - account:        "Student & ex-servicemen benefit" section: status, the admin's message when an ID
  *     was not approved, upload again, valid-until date, yearly reminder for ex-servicemen.
  * The benefit (free consultation from today instead of 2 months ahead) starts only after the admin approves the ID.
  * Student benefits end on the valid-until date of the ID; ex-servicemen IDs do not expire.
@@ -450,7 +450,7 @@
       '<p class="sp-ver-meta">' + (b.valid_until ? 'Valid until <strong>' + esc(b.valid_until_text || formatDay(b.valid_until)) + '</strong> (the date on your student ID).' : 'No expiry.') +
         (b.category === 'ex_servicemen' && b.last_consultation ? ' Last consultation: ' + esc(formatDay(b.last_consultation)) + '.' : '') + '</p>';
     if (b.reminder_due) html += '<p class="sp-ver-reminder"><i class="fa fa-bell"></i> It has been a year since your last consultation. This is a good time for your yearly check-in — your free consultation is ready to book.</p>';
-    html += '<div class="sp-shop-actions"><a class="sp-cta-primary" href="book-appoinment.htm?type=free"><span>Book my free consultation</span><span class="arrow">↗</span></a></div></div></div>';
+    html += '<div class="sp-shop-actions"><a class="sp-cta-primary" href="book-appointment?type=free"><span>Book my free consultation</span><span class="arrow">↗</span></a></div></div></div>';
     return html;
   }
 

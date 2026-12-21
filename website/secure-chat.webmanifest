@@ -1,0 +1,19 @@
+{
+  "id": "/secure-chat",
+  "name": "SPOUZY Secure Chat",
+  "short_name": "SPOUZY Chat",
+  "description": "Private, encrypted chat with SPOUZY's care team.",
+  "start_url": "/secure-chat?source=app",
+  "scope": "/secure-chat",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#271219",
+  "theme_color": "#481e28",
+  "lang": "en-IN",
+  "categories": ["health", "lifestyle", "social"],
+  "icons": [
+    { "src": "/image/securechat/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/image/securechat/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/image/securechat/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

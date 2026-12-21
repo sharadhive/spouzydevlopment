@@ -18,8 +18,8 @@ const { todayIST } = require('../config/time');
 const FIELDS = ['title', 'description', 'image_path', 'image_alt', 'badge_text', 'package_id', 'cta_label', 'cta_url',
   'terms', 'start_date', 'end_date', 'show_popup', 'is_active', 'sort_order'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// Our own pages (e.g. "packages.htm", "pre-marriage.htm#faq") or a secure outside address
-const URL_RE = /^(https:\/\/[^\s"'<>]+|\/?[a-z0-9][a-z0-9\-/]*\.html?([?#][^\s"'<>]*)?|#[a-z0-9-]+)$/i;
+// Our own pages (e.g. "packages", "pre-marriage-counselling#faq") or a secure outside address
+const URL_RE = /^(https:\/\/[^\s"'<>]+|\/?[a-z0-9][a-z0-9\-/]*(\.html?)?([?#][^\s"'<>]*)?|\/([?#][^\s"'<>]*)?|#[a-z0-9-]+)$/i;
 
 function httpError(message, status = 400, errors) {
   const e = new Error(message);
@@ -90,7 +90,7 @@ function presentPublic(o) {
     end_date: j.end_date,
     show_popup: !!j.show_popup,
     cta_label: defaultCta(j, pkg),
-    cta_url: pkg ? `packages.htm#pkg-${pkg.slug}` : (j.cta_url || 'packages.htm'),
+    cta_url: pkg ? `packages#pkg-${pkg.slug}` : (j.cta_url || 'packages'),
     package: pkg ? {
       id: pkg.id,
       slug: pkg.slug,
@@ -221,7 +221,7 @@ class OfferService {
       errors.end_date = 'The last day cannot be before the first day.';
     }
     if (merged.cta_url && !URL_RE.test(merged.cta_url)) {
-      errors.cta_url = 'Use a website page such as packages.htm or a full https:// address.';
+      errors.cta_url = 'Use a website page such as packages or a full https:// address.';
     }
 
     let pkg = null;

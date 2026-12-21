@@ -6,8 +6,8 @@
  *  - prices of services and packages (database, edited in the admin panel)
  *  - what each package contains (database)
  *  - offers running right now (database, uploaded in Admin → Packages & Orders → Offers)
- *  - phone, WhatsApp and email (site settings)
- *  - FAQs added in the admin panel and the questions on faq.htm
+ *  - phone and email (site settings); chats with the team go to SPOUZY Secure Chat (/secure-chat)
+ *  - FAQs added in the admin panel and the questions on faq
  *  - clinic addresses and hours, page links (config/chat-knowledge.js, taken from the website)
  * Questions it cannot answer are flagged so staff can add an FAQ, which the assistant uses immediately.
  */
@@ -162,7 +162,7 @@ function parseSiteFaqs() {
       if (/sp-drawer/.test(m[1])) continue;
       const q = stripHtml(m[2]).replace(/\+\s*$/, '').trim();
       const a = stripHtml(m[3]);
-      if (q.endsWith('?') && a.length > 20) out.push({ question: q, answer: a, source: 'faq.htm' });
+      if (q.endsWith('?') && a.length > 20) out.push({ question: q, answer: a, source: 'faq' });
     }
     return out;
   } catch (e) {
@@ -177,8 +177,8 @@ function parsePageIndex() {
       const html = fs.readFileSync(path.join(WEBSITE_DIR, f), 'utf8');
       const title = stripHtml((html.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s*\|\s*SPOUZY.*$/i, '').replace(/^SPOUZY\s*\|\s*/i, '');
       const desc = stripHtml((html.match(/<meta name="description" content="([^"]*)"/i) || [])[1] || '');
-      if (title && desc && !/^(cart|register|create-account|account|under-construction|index)\.htm$/.test(f)) {
-        out.push({ url: f, title, description: desc, tokens: normalize(`${title} ${desc} ${f.replace(/[-.]/g, ' ')}`).tokens.filter(w => !STOP.has(w)) });
+      if (title && desc && !/^(cart|register|create-account|account|under-construction|index|secure-chat|team-chat)\.htm$/.test(f)) {
+        out.push({ url: f.replace(/\.htm$/, ''), title, description: desc, tokens: normalize(`${title} ${desc} ${f.replace(/[-.]/g, ' ')}`).tokens.filter(w => !STOP.has(w)) });
       }
     });
   } catch (e) { /* website folder missing: page search disabled */ }
@@ -227,10 +227,8 @@ function formatPhone(number) {
   return String(number || '');
 }
 
-function waUrl(number, text) {
-  const digits = String(number || '').replace(/\D/g, '');
-  return `https://wa.me/${digits}${text ? '?text=' + encodeURIComponent(text) : ''}`;
-}
+// Messages to the team go to SPOUZY Secure Chat (the website's own private chat), not to WhatsApp
+const SECURE_CHAT = { label: 'Message our team on Secure Chat', url: 'secure-chat' };
 
 function telUrl(number) {
   return 'tel:+' + String(number || '').replace(/\D/g, '');
@@ -294,7 +292,7 @@ const H = {
       "I'm really sorry you are going through this. If you are in immediate danger, please call 112 (emergency) right now.\n" +
       'For free, confidential mental-health support at any time, you can call Tele-MANAS on 14416.\n' +
       'Our team is also here for you — message or call us and we will respond as quickly as we can.',
-      [{ label: 'Call SPOUZY', url: telUrl(d.phone) }, { label: 'WhatsApp us', url: waUrl(d.whatsapp, 'Hello SPOUZY, I need support.') }],
+      [{ label: 'Call SPOUZY', url: telUrl(d.phone) }, SECURE_CHAT],
       []);
   },
 
@@ -334,7 +332,7 @@ const H = {
         (pk.length ? '\nPackages: ' + pk.map(p => `${p.name} ${inr(p.price_inr)}`).join(' · ') : ''));
       const topic = SERVICE_TOPICS[slug];
       if (topic) links.push({ label: `Read about ${topic.pageLabel}`, url: topic.page });
-      links.push({ label: `Book ${topic ? topic.pageLabel.toLowerCase() : 'this service'}`, url: `book-appoinment.htm?service=${slug}` });
+      links.push({ label: `Book ${topic ? topic.pageLabel.toLowerCase() : 'this service'}`, url: `book-appointment?service=${slug}` });
     });
     if (!parts.length) return H.price(d, { ...ctx, lastService: null }, { ...q, services: [] });
     ctx.lastService = slugs[0];
@@ -354,7 +352,7 @@ const H = {
         'What you get:\n' + pkg.features.map(f => '• ' + f).join('\n') +
         `\n${pkg.sessions_included} ${pkg.sessions_included === 1 ? 'session' : 'sessions'} × ${pkg.session_minutes} min${pkg.validity_days ? ` · valid ${pkg.validity_days} days` : ''}` +
         (svc.length ? `\nFor: ${svc.join(', ')}` : ''),
-        [{ label: pkg.is_free ? 'Claim it on the Packages page' : 'Add it on the Packages page', url: 'packages.htm' }, PAGES.cart],
+        [{ label: pkg.is_free ? 'Claim it on the Packages page' : 'Add it on the Packages page', url: 'packages' }, PAGES.cart],
         d.packages.filter(p => p.slug !== pkg.slug).slice(0, 3).map(p => `What's in ${p.name}?`));
     }
     return H.packages(d, ctx, q, true);
@@ -404,7 +402,7 @@ const H = {
     const slug = q.services[0] || ctx.lastService;
     return reply('booking',
       'Booking takes about a minute:\n1. Choose the service, free or paid, and online / phone / clinic.\n2. Pick a date and an available time.\n3. Press Confirm — you are already logged in, so your details fill in automatically.\nYou get a reference number straight away, and the appointment appears in My Account.',
-      [slug && SERVICE_TOPICS[slug] ? { label: `Book ${SERVICE_TOPICS[slug].pageLabel.toLowerCase()}`, url: `book-appoinment.htm?service=${slug}` } : PAGES.booking, PAGES.freeBooking, PAGES.appointments],
+      [slug && SERVICE_TOPICS[slug] ? { label: `Book ${SERVICE_TOPICS[slug].pageLabel.toLowerCase()}`, url: `book-appointment?service=${slug}` } : PAGES.booking, PAGES.freeBooking, PAGES.appointments],
       ['Prices', 'Timings', 'Is it confidential?']);
   },
 
@@ -421,18 +419,18 @@ const H = {
     const city = CLINICS.find(c => c.words.some(w => (' ' + q.norm + ' ').includes(' ' + w + ' ')));
     const list = city ? [city] : CLINICS;
     return reply('location',
-      (city ? `Our ${city.city} clinic:` : 'We have clinics in four cities (and online sessions anywhere):') + '\n' +
+      (city ? `Our ${city.city} clinic:` : 'We have clinics in Mumbai (Mulund) and Pune, and online sessions across Maharashtra, Gujarat and the rest of India:') + '\n' +
       list.map(c => `• ${c.city} — ${c.name}, ${c.address}. Hours: ${c.hours}`).join('\n'),
-      [PAGES.contact, { label: 'Book an in-clinic visit', url: 'book-appoinment.htm' }], city ? ['Other clinics', 'Phone number'] : ['Timings', 'Phone number']);
+      [PAGES.contact, { label: 'Book an in-clinic visit', url: 'book-appointment' }], city ? ['Other clinics', 'Phone number'] : ['Timings', 'Phone number']);
   },
 
   email(d) {
-    return reply('email', `You can email us at ${d.email}. We reply within one working day.`, [{ label: `Email ${d.email}`, url: 'mailto:' + d.email }, PAGES.contact], ['Phone number', 'WhatsApp']);
+    return reply('email', `You can email us at ${d.email}. We reply within one working day.`, [{ label: `Email ${d.email}`, url: 'mailto:' + d.email }, PAGES.contact], ['Phone number', 'Talk to the team']);
   },
 
   phone(d) {
-    return reply('phone', `Call us on ${d.phone} or message us on WhatsApp at ${d.whatsapp}.`,
-      [{ label: `Call ${d.phone}`, url: telUrl(d.phone) }, { label: 'WhatsApp us', url: waUrl(d.whatsapp, 'Hello SPOUZY, I have a question.') }],
+    return reply('phone', `Call us on ${d.phone} or message our team on SPOUZY Secure Chat.`,
+      [{ label: `Call ${d.phone}`, url: telUrl(d.phone) }, SECURE_CHAT],
       ['Request a call back', 'Email address']);
   },
 
@@ -447,7 +445,7 @@ const H = {
   refund(d) {
     return reply('refund',
       'To reschedule or cancel, message us with your booking reference (you can find it in My Account → My appointments). Refunds follow our Refund & Cancellation Policy.',
-      [PAGES.appointments, PAGES.refund, { label: 'WhatsApp us', url: waUrl(d.whatsapp, 'Hello SPOUZY, I want to reschedule/cancel my appointment. Reference: ') }], []);
+      [PAGES.appointments, PAGES.refund, SECURE_CHAT], []);
   },
 
   privacy(d) {
@@ -462,7 +460,7 @@ const H = {
 
   team(d) {
     const faq = d.faqs.find(f => /qualification/i.test(f.question));
-    return reply('team', faq ? faq.answer : 'Our team includes certified doctors, licensed counsellors and trained mediators.', [PAGES.team, PAGES.booking], ['Prices', 'Book a free consultation']);
+    return reply('team', faq ? faq.answer : 'Our team includes registered doctors, qualified counsellors and trained mediators.', [PAGES.team, PAGES.booking], ['Prices', 'Book a free consultation']);
   },
 
   join() {
@@ -477,8 +475,8 @@ const H = {
 
   account(d, ctx) {
     return reply('account',
-      `You are logged in as ${ctx.fullName || 'a SPOUZY customer'}. You can update your name, mobile and password in My Account. Forgot your password? Message us on WhatsApp and we will reset it.`,
-      [PAGES.account, { label: 'WhatsApp us', url: waUrl(d.whatsapp, 'Hello SPOUZY, I need help with my account.') }], ['My appointments', 'My orders']);
+      `You are logged in as ${ctx.fullName || 'a SPOUZY customer'}. You can update your name, mobile and password in My Account. Forgot your password? Use "Forgot password" on the login page, or message our team on Secure Chat.`,
+      [PAGES.account, SECURE_CHAT], ['My appointments', 'My orders']);
   },
 
   howItWorks() {
@@ -497,8 +495,8 @@ const H = {
   },
 
   human(d) {
-    return reply('human', `Our care team is happy to help. Message us on WhatsApp (${d.whatsapp}) or call ${d.phone}. I can also arrange a call back for you.`,
-      [{ label: 'WhatsApp us', url: waUrl(d.whatsapp, 'Hello SPOUZY, I would like to talk to the team.') }, { label: `Call ${d.phone}`, url: telUrl(d.phone) }],
+    return reply('human', `Our care team is happy to help. Message us on SPOUZY Secure Chat or call ${d.phone}. I can also arrange a call back for you.`,
+      [SECURE_CHAT, { label: `Call ${d.phone}`, url: telUrl(d.phone) }],
       ['Request a call back']);
   }
 };
@@ -511,7 +509,7 @@ function serviceIntro(d, slug) {
   return reply('service',
     `${s ? s.name : topic.pageLabel}: ${page ? page.description : (s && s.description) || ''}` +
     (s ? `\nSessions cost ${inr(s.price30)} (30 min) or ${inr(s.price60)} (60 min), and you can start with a free consultation.` : ''),
-    [{ label: `Read about ${topic.pageLabel}`, url: topic.page }, { label: 'Book now', url: `book-appoinment.htm?service=${slug}` }],
+    [{ label: `Read about ${topic.pageLabel}`, url: topic.page }, { label: 'Book now', url: `book-appointment?service=${slug}` }],
     ['Prices', 'Packages for this service', 'Is it confidential?']);
 }
 
@@ -687,7 +685,7 @@ async function answer(text, ctx, user) {
 
   const faq = searchFaqs(d, q.tokens);
   if (faq) {
-    const links = [faq.id ? { label: 'Open this answer', url: `faq.htm#faq-${faq.id}` } : PAGES.faq];
+    const links = [faq.id ? { label: 'Open this answer', url: `faq#faq-${faq.id}` } : PAGES.faq];
     const sp = require('../config/service-pages').SERVICE_PAGES.find(p => (faq.pages || []).includes(p.key));
     if (sp) links.push({ label: `Read about ${sp.label}`, url: sp.file });
     return { ...reply('faq', faq.answer, links, ['Prices', 'Book a free consultation']), matched: true };
@@ -709,8 +707,8 @@ async function answer(text, ctx, user) {
 
   return {
     ...reply('fallback',
-      "I'm sorry, I didn't quite get that. I can help with prices, packages, booking, timings, clinic locations and contact details — or our team can answer on WhatsApp.",
-      [{ label: 'Ask our team on WhatsApp', url: waUrl(d.whatsapp, raw) }],
+      "I'm sorry, I didn't quite get that. I can help with prices, packages, booking, timings, clinic locations and contact details — or our team can answer on SPOUZY Secure Chat.",
+      [SECURE_CHAT],
       ['Prices', 'Packages', 'Clinic locations', 'Request a call back']),
     matched: false
   };
@@ -737,6 +735,12 @@ async function saveMessage(conv, sender, text, extra = {}) {
 
 class ChatService {
   invalidate() { cache = { at: 0, pages: cache.pages }; }
+
+  /** Live data (services, packages, offers, FAQs, pages): used by the SPOUZY Secure Chat assistant */
+  async knowledge() { return data(); }
+
+  /** Answer one free question (same engine as the website chat). ctx is kept by the caller. */
+  async answerQuestion(text, ctx, user) { return answer(text, ctx || {}, user); }
 
   async settings() { return settings(); }
 
@@ -797,7 +801,7 @@ class ChatService {
     const msg = reply('end',
       `Thank you for chatting with SPOUZY${user.first_name ? ', ' + user.first_name : ''}. ` +
       (reason === 'idle' ? 'This chat was closed because there was no reply for a while. ' : '') +
-      `If you have any other question, just type it here and I will help. You can also reach us on WhatsApp at ${d.whatsapp}.`,
+      `If you have any other question, just type it here and I will help. You can also message our team on SPOUZY Secure Chat.`,
       [], ['Prices', 'Packages']);
     if (conv.status === 'open') {
       await saveMessage(conv, 'bot', msg.text, { intent: 'end' });

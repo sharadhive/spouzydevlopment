@@ -203,8 +203,8 @@
     if (targetUrl.origin !== window.location.origin) return false;
     if (/wa.me|api.whatsapp.com/i.test(targetUrl.href)) return false;
 
-    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/index.htm';
-    const targetPath = targetUrl.pathname.replace(/\/+$/, '') || '/index.htm';
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    const targetPath = targetUrl.pathname.replace(/\/+$/, '') || '/';
     const currentSearch = window.location.search || '';
     const targetSearch = targetUrl.search || '';
 
@@ -260,7 +260,7 @@
 // SHARED FORM HELPERS (global: used by contact, booking, join and careers forms)
 // ===========================================================================
   // -------------------------------------------------------------------------
-  // Shared "save online first, then WhatsApp" helpers
+  // Shared "save online first, then SPOUZY Secure Chat" helpers
   // -------------------------------------------------------------------------
   function spWhatsAppDigits() {
     const fromSettings = window.SpouzySiteSettings && window.SpouzySiteSettings.whatsapp_number;
@@ -308,10 +308,14 @@
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
-  function spOpenWhatsAppText(text) {
-    const waUrl = 'https://wa.me/' + spWhatsAppDigits() + '?text=' + encodeURIComponent(text);
-    try { window.open(waUrl, '_blank', 'noopener,noreferrer'); } catch (err) { window.location.href = waUrl; }
+  // Opens SPOUZY Secure Chat (the website's own private chat) with the text ready in the message box.
+  // The visitor checks it and taps Send; nothing is sent automatically.
+  function spOpenSecureChat(text) {
+    if (window.SpouzySecureChat) { window.SpouzySecureChat.open(text || ''); return; }
+    try { if (text) window.sessionStorage.setItem('spouzySecureChatDraft', String(text).slice(0, 2000)); } catch (err) { /* storage blocked */ }
+    window.location.href = '/secure-chat';
   }
+  const spOpenWhatsAppText = spOpenSecureChat;
 
   function spCopyText(btn, text) {
     if (!text) return;
@@ -322,12 +326,12 @@
         setTimeout(() => { btn.innerHTML = originalText; }, 2500);
       });
     } else {
-      alert('Clipboard access unavailable. Please copy the text from WhatsApp.');
+      alert('Clipboard access unavailable. Please select and copy the text.');
     }
   }
 
   /**
-   * Wires a review modal's "Submit" (save online) and "Continue on WhatsApp" buttons.
+   * Wires a review modal's "Submit" (save online) and "Continue on Secure Chat" buttons.
    * submitFn() must resolve to { ok, referenceNo, duplicate, message, errors }.
    */
   function spCreateSaveFlow({ submitBtn, whatsappBtn, copyBtn, noticeContainer, getMessage, submitFn, kind }) {
@@ -361,8 +365,8 @@
         if (state.saving || state.reference) return;
         if (!window.SpouzyApi) {
           state.failed = true;
-          spRenderSaveNotice(noticeContainer, 'error', 'Online submission is unavailable right now. You can still send your ' + kind + ' to us on WhatsApp.');
-          if (whatsappBtn) { whatsappBtn.innerHTML = '<i class="fa fa-whatsapp"></i> Send via WhatsApp instead'; spSetBtnEnabled(whatsappBtn, true); }
+          spRenderSaveNotice(noticeContainer, 'error', 'Online submission is unavailable right now. You can still send your ' + kind + ' to us on SPOUZY Secure Chat.');
+          if (whatsappBtn) { whatsappBtn.innerHTML = '<i class="sp-securechat-ico"></i> Send on Secure Chat instead'; spSetBtnEnabled(whatsappBtn, true); }
           return;
         }
         state.saving = true;
@@ -381,7 +385,7 @@
           spRenderSaveNotice(noticeContainer, 'success',
             '<strong>' + (result.duplicate ? 'We already have your ' + kind + '.' : 'Your ' + kind + ' has been submitted.') + '</strong> ' +
             'Reference number: <strong style="font-size:16px;">' + spEscapeHtml(result.referenceNo) + '</strong>. ' +
-            'Please keep it for your records. Next, tap <strong>Continue on WhatsApp</strong> to share any documents with our team.');
+            'Please keep it for your records. If you have any questions, tap <strong>Continue on Secure Chat</strong> to message our team privately.');
           if (whatsappBtn) { whatsappBtn.innerHTML = waOriginal; spSetBtnEnabled(whatsappBtn, true); }
         } else {
           state.failed = true;
@@ -389,8 +393,8 @@
           submitBtn.innerHTML = '<i class="fa fa-repeat" aria-hidden="true"></i> Try Again';
           spRenderSaveNotice(noticeContainer, 'error',
             '<strong>' + spEscapeHtml((result && result.message) || 'We could not submit your ' + kind + '.') + '</strong>' + spErrorListHtml(result) +
-            '<div style="margin-top:6px;">Close this window to correct the details, or send it on WhatsApp instead.</div>');
-          if (whatsappBtn) { whatsappBtn.innerHTML = '<i class="fa fa-whatsapp"></i> Send via WhatsApp instead (not saved online)'; spSetBtnEnabled(whatsappBtn, true); }
+            '<div style="margin-top:6px;">Close this window to correct the details, or send it on SPOUZY Secure Chat instead.</div>');
+          if (whatsappBtn) { whatsappBtn.innerHTML = '<i class="sp-securechat-ico"></i> Send on Secure Chat instead (not saved online)'; spSetBtnEnabled(whatsappBtn, true); }
         }
       });
     }
@@ -412,10 +416,10 @@
   }
 
   /**
-   * Result card after an online save: title, text and a WhatsApp link the visitor clicks
+   * Result card after an online save: title, text and a SPOUZY Secure Chat link the visitor clicks
    * (a link is never blocked by popup blockers, unlike window.open after an await).
    */
-  function spRenderHandoffCard(container, { tone = 'success', title, text, extraHtml = '', waText = '', waLabel = 'Continue on WhatsApp ↗' }) {
+  function spRenderHandoffCard(container, { tone = 'success', title, text, extraHtml = '', waText = '', waLabel = 'Continue on Secure Chat ↗' }) {
     if (!container) return;
     container.innerHTML = '';
     container.style.display = 'block';
@@ -439,11 +443,11 @@
       const btnWrap = document.createElement('div');
       btnWrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;';
       const link = document.createElement('a');
-      link.href = 'https://wa.me/' + spWhatsAppDigits() + '?text=' + encodeURIComponent(waText);
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
+      link.href = 'secure-chat';
+      link.setAttribute('data-secure-chat', '');
+      link.setAttribute('data-draft', waText);
       link.className = 'sp-form-handoff-btn';
-      link.innerHTML = '<i class="fa fa-whatsapp" aria-hidden="true"></i> ' + waLabel;
+      link.innerHTML = '<i class="sp-securechat-ico" aria-hidden="true"></i> ' + waLabel;
       btnWrap.appendChild(link);
       container.appendChild(btnWrap);
     }
@@ -735,8 +739,8 @@ document.addEventListener('DOMContentLoaded', function () {
         sessionStorage.setItem('spouzy_format_choice', formatVal);
       } catch (err) {}
 
-      // Smoothly navigate to book-appoinment.htm with parameters
-      window.location.href = 'book-appoinment.htm?service=' + encodeURIComponent(careVal) + '&mode=' + encodeURIComponent(formatVal);
+      // Smoothly navigate to book-appointment with parameters
+      window.location.href = 'book-appointment?service=' + encodeURIComponent(careVal) + '&mode=' + encodeURIComponent(formatVal);
     });
   }
 
@@ -751,24 +755,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const quizRecommendations = {
     'communication': {
-      title: 'Recommended: Couples Communication & Conflict Resolution Therapy',
+      title: 'Recommended: Couples Communication & Conflict Resolution Counselling',
       desc: 'Our senior marital counsellors guide couples through structured exercises to de-escalate tension, restore emotional security, and build enduring understanding.',
-      link: 'book-appoinment.htm?service=couples-therapy'
+      link: 'book-appointment?service=couples-therapy'
     },
     'premarital': {
       title: 'Recommended: Pre-Marital Alignment & Readiness Program',
       desc: 'Explore expectations, lifestyle habits, family integration, and financial harmony in a constructive, non-judgmental environment before making lifelong commitments.',
-      link: 'book-appoinment.htm?service=premarital'
+      link: 'book-appointment?service=premarital'
     },
     'intimacy': {
       title: 'Recommended: Confidential Intimacy & Medical Specialist Consultation',
-      desc: 'Private, 1-on-1 or couples consultation with certified doctors and intimacy specialists adhering to strict clinical discretion and zero judgment.',
-      link: 'book-appoinment.htm?service=intimacy-clinic'
+      desc: 'Private, 1-on-1 or couples consultation with registered doctors and intimacy specialists adhering to strict clinical discretion and zero judgment.',
+      link: 'book-appointment?service=intimacy-clinic'
     },
     'separation': {
       title: 'Recommended: Amicable Divorce & Dispute Mediation (PSG)',
-      desc: 'Leverage Problem Solver Group’s 40-year multi-disciplinary dispute resolution expertise for respectful, amicable settlements prioritizing dignity and emotional wellbeing.',
-      link: 'book-appoinment.htm?service=mediation'
+      desc: 'Draw on Problem Solver Group’s multi-disciplinary dispute resolution experience since 2004 for respectful, amicable settlements that put dignity and emotional wellbeing first.',
+      link: 'book-appointment?service=mediation'
     }
   };
 
@@ -799,167 +803,211 @@ document.addEventListener('DOMContentLoaded', function () {
     // 1. Company & Heritage
     {
       title: 'About Us',
-      url: 'about-us.htm',
+      url: 'about-us',
       desc: 'Overview of SPOUZY, multidisciplinary relationship & intimate care wing of PSG.',
       keywords: ['about us', 'who we are', 'about spouzy', 'psg', 'overview', 'counselling practice', 'practice'],
       aliases: ['about', 'who we are']
     },
     {
       title: 'Background',
-      url: 'about-profile.htm',
+      url: 'about-profile',
       desc: 'Heritage of Problem Solver Group (PSG), established in 2004 by Neilesh Jethmal.',
       keywords: ['background', 'heritage', 'history', 'founder', 'neilesh jethmal', 'psg', 'story', 'credentials'],
       aliases: ['history', 'heritage', 'founder']
     },
     {
       title: 'Mission & Vision',
-      url: 'mission-vision.htm',
+      url: 'mission-vision',
       desc: 'Practical empathy, clinical ethics, patient dignity & sustainable conflict resolution.',
       keywords: ['mission & vision', 'mission', 'vision', 'values', 'ethics', 'commitments', 'principles'],
       aliases: ['mission', 'vision', 'values']
     },
     {
       title: 'Team',
-      url: 'team.htm',
-      desc: 'Multidisciplinary team of physicians, clinical psychologists & accredited mediators.',
+      url: 'team',
+      desc: 'Team of doctors, counsellors & trained mediators.',
       keywords: ['team', 'doctors', 'counsellors', 'specialists', 'practitioners', 'psychologists', 'mediators'],
       aliases: ['staff', 'specialists', 'faculty']
     },
 
     // 2. Services ("What We Do")
     {
-      title: 'Pre-Marriage Guidance',
-      url: 'pre-marriage.htm',
+      title: 'Pre-Marriage Counselling',
+      url: 'pre-marriage-counselling',
       desc: 'Premarital alignment, expectations, communication clarity & PSG charter before marriage.',
       keywords: ['pre-marriage', 'premarriage', 'premarital', 'pre-marital', 'before marriage', 'engagement', 'alignment', 'couples preparation'],
       aliases: ['premarital', 'pre marriage', 'premarital counselling']
     },
     {
-      title: 'Post-Marriage Counselling',
-      url: 'post-marriage.htm',
+      title: 'Marriage Counselling',
+      url: 'marriage-counselling',
       desc: 'De-escalating recurring conflict, rebuilding trust, intimacy renewal & long-term marital therapy.',
       keywords: ['post-marriage', 'postmarriage', 'couples counselling', 'marriage counselling', 'marital therapy', 'couples', 'marriage', 'trust repair'],
       aliases: ['marriage counselling', 'couples therapy', 'couples counselling']
     },
     {
-      title: 'Relationship Guidance',
-      url: 'relationships.htm',
+      title: 'Relationship Counselling & Guidance',
+      url: 'relationship-counselling',
       desc: 'Constructive communication, emotional boundaries, life transitions & relational growth.',
       keywords: ['relationship guidance', 'relationships', 'relationship', 'partnership', 'communication', 'boundaries', 'guidance', 'emotional intimacy'],
       aliases: ['relationship', 'relationships', 'partnership']
     },
     {
       title: 'Intimate Health Care',
-      url: 'intimate-health.htm',
-      desc: 'Confidential clinical care for sexual health, discomfort, physical intimacy & well-being.',
-      keywords: ['intimate health care', 'intimacy', 'sexual health', 'intimate wellness', 'andrology', 'endocrinology', 'physical intimacy'],
-      aliases: ['intimacy', 'sexual health', 'intimate health']
+      url: 'intimate-health-care',
+      desc: 'Confidential care for intimate health, discomfort and well-being.',
+      keywords: ['intimate health care', 'intimacy', 'intimate health', 'intimate wellness', 'andrology', 'endocrinology', 'doctor consultation'],
+      aliases: ['intimacy', 'intimate health', 'intimate health care']
     },
     {
-      title: 'Intimate Aesthetics Treatment',
-      url: 'intimate-aesthetics-treatment.htm',
-      desc: 'Breast & genital specialized clinical practice: physical wellness examinations, symptom evaluation & discreet corrective care.',
-      keywords: ['intimate aesthetics', 'intimate aesthetics treatment', 'breast and genital clinic', 'breast & genital clinic', 'breast clinic', 'genital clinic', 'corrective clinical care', 'intimate clinical practice'],
-      aliases: ['breast and genital clinic', 'breast clinic', 'genital clinic', 'intimate aesthetics']
+      title: 'Women’s & Men’s Health Clinic',
+      url: 'womens-mens-health-clinic',
+      desc: 'Doctor-led clinic for women’s and men’s health: physical examinations, symptom evaluation and a treatment plan after assessment.',
+      keywords: ['women’s health clinic', 'womens health', 'men’s health clinic', 'mens health', 'physical examination', 'hormonal health', 'doctor consultation', 'treatment planning'],
+      aliases: ['women’s health', 'men’s health', 'health clinic']
     },
     {
       title: 'Divorce Mediation',
-      url: 'divorce-mediation.htm',
+      url: 'divorce-mediation',
       desc: 'Dignified, confidential dispute mediation and amicable separation without court bitterness.',
       keywords: ['divorce mediation', 'divorce', 'mediation', 'amicable separation', 'dispute resolution', 'family dispute', 'separation', 'psg mediation'],
       aliases: ['divorce', 'mediation', 'separation']
     },
     {
-      title: 'Prevent Sexual Violence',
-      url: 'harassment-support.htm',
+      title: 'Harassment Support (PoSH)',
+      url: 'posh-harassment-support',
       desc: 'Workplace PoSH advisory, survivor support, harassment response & corporate sensitization.',
       keywords: ['prevent sexual violence', 'sexual harassment', 'posh', 'workplace harassment', 'harassment support', 'harassment', 'posh training', 'safety'],
       aliases: ['sexual harassment', 'posh', 'harassment']
+    },
+    {
+      title: 'Webinars & Trainings',
+      url: 'webinars-and-training',
+      desc: 'Live online webinars, in-person workshops, couples communication sessions, and clinical or PoSH trainings.',
+      keywords: ['webinars', 'trainings', 'workshop', 'seminar', 'online webinar', 'in-person workshop', 'events', 'schedule'],
+      aliases: ['webinar', 'training', 'workshop', 'events']
+    },
+
+    // 2b. Clinics & online
+    {
+      title: 'Marriage Counselling in Mumbai (Mulund)',
+      url: 'marriage-counselling-mumbai',
+      desc: 'Our Mulund West clinic in Mumbai: address, hours, services and languages.',
+      keywords: ['mumbai', 'mulund', 'marriage counselling mumbai', 'clinic mumbai', 'bhandup', 'ghatkopar', 'powai', 'navi mumbai'],
+      aliases: ['mumbai', 'mulund', 'mumbai clinic']
+    },
+    {
+      title: 'Marriage Counselling near Thane',
+      url: 'marriage-counselling-thane',
+      desc: 'Counselling for couples in Thane at our nearby Mulund clinic, or online.',
+      keywords: ['thane', 'marriage counselling thane', 'ghodbunder', 'kalwa', 'thane west', 'thane east'],
+      aliases: ['thane']
+    },
+    {
+      title: 'Marriage Counselling in Pune',
+      url: 'marriage-counselling-pune',
+      desc: 'Our Koregaon Park clinic in Pune: address, hours and services.',
+      keywords: ['pune', 'koregaon park', 'marriage counselling pune', 'clinic pune', 'kalyani nagar', 'viman nagar'],
+      aliases: ['pune', 'pune clinic']
+    },
+    {
+      title: 'Online Marriage Counselling',
+      url: 'online-marriage-counselling',
+      desc: 'Video or phone counselling across India, Maharashtra and Gujarat, and for NRI couples.',
+      keywords: ['online', 'online counselling', 'video counselling', 'nri', 'maharashtra', 'gujarat', 'long distance', 'online marriage counselling'],
+      aliases: ['online', 'video', 'nri']
+    },
+    {
+      title: 'Marriage Counselling in Gujarati',
+      url: 'gujarati-marriage-counselling',
+      desc: 'Counselling in Gujarati, online from Gujarat or abroad, or in person in Mumbai.',
+      keywords: ['gujarati', 'gujarat', 'ahmedabad', 'surat', 'vadodara', 'rajkot', 'gujarati counsellor'],
+      aliases: ['gujarati', 'gujarat']
     },
 
     // 3. No Cost Resources
     {
       title: 'For Students',
-      url: 'students.htm',
+      url: 'students',
       desc: 'Self-guided relationship check-ins, study pressure management & setting healthy boundaries.',
       keywords: ['for students', 'students', 'student', 'campus', 'youth', 'study pressure', 'three line check in', 'free exercises', 'free resources'],
       aliases: ['students', 'student']
     },
     {
       title: 'For Ex-Servicemen Families',
-      url: 'military-families.htm',
+      url: 'military-families',
       desc: 'Guidance for armed forces veterans and families navigating postings, transition & reunion.',
       keywords: ['for ex-servicemen families', 'military families', 'ex servicemen', 'veterans', 'defence families', 'armed forces', 'reconnecting', 'military'],
       aliases: ['military families', 'ex servicemen', 'veterans']
     },
     {
       title: 'Do’s and Don’ts',
-      url: 'faq.htm',
+      url: 'faq',
       desc: 'Common questions, session guidelines, constructive communication principles & FAQ.',
       keywords: ['dos and donts', "do's and don'ts", 'faq', 'frequently asked questions', 'questions', 'preparation', 'answers', 'guidelines'],
       aliases: ['faq', 'dos and donts', "do's and don'ts", 'frequently asked questions']
     },
     {
       title: 'Blog',
-      url: 'blog.htm',
+      url: 'blog',
       desc: 'Evidence-based relationship essays, clinical insights, communication frameworks & articles.',
       keywords: ['blog', 'articles', 'essays', 'guides', 'insights', 'reading', 'relationship advice', 'publications'],
       aliases: ['blog', 'articles']
     },
     {
-      title: 'Gen Z Kama Sutra',
-      url: 'gen-z-kama-sutra.htm',
+      title: 'Gen Z Relationship Guide',
+      url: 'gen-z-relationship-guide',
       desc: 'Modern perspectives on consent, emotional safety, intimacy & respectful communication.',
-      keywords: ['gen z kama sutra', 'gen z', 'kama sutra', 'modern intimacy', 'consent', 'emotional safety', 'communication', 'youth intimacy'],
-      aliases: ['gen z', 'kama sutra', 'gen z intimacy']
+      keywords: ['gen z relationship guide', 'gen z', 'young adults', 'consent', 'boundaries', 'emotional safety', 'communication', 'digital privacy'],
+      aliases: ['gen z', 'gen z guide', 'relationship guide']
     },
     {
-      title: 'Corporate Kamasutra',
-      url: 'corporate-kamasutra.htm',
+      title: 'Working Couples Guide',
+      url: 'working-couples-guide',
       desc: 'Guidance for working professionals on balancing career demands, communication under stress & personal relationships.',
-      keywords: ['corporate kamasutra', 'corporate kama sutra', 'working professionals', 'work-life balance', 'relationships', 'workplace boundaries', 'corporate intimacy', 'stress communication'],
-      aliases: ['corporate kamasutra', 'corporate kama sutra', 'work-life intimacy']
+      keywords: ['working couples guide', 'working couples', 'working professionals', 'work-life balance', 'relationships', 'workplace boundaries', 'stress communication'],
+      aliases: ['working couples', 'work-life balance', 'corporate guide']
     },
 
     // 4. Recruitment
     {
       title: 'Join as a Doctor',
-      url: 'join-doctor.htm',
+      url: 'join-doctor',
       desc: 'Opportunities for MD specialists, andrologists & intimacy clinicians in the SPOUZY network.',
       keywords: ['join as a doctor', 'doctor', 'careers', 'medical recruitment', 'clinical careers', 'md', 'physician', 'specialist'],
       aliases: ['doctor', 'join doctor']
     },
     {
       title: 'Join as a Counsellor',
-      url: 'join-counsellor.htm',
+      url: 'join-counsellor',
       desc: 'Openings for licensed psychologists, marriage counsellors & dispute resolution mediators.',
       keywords: ['join as a counsellor', 'counsellor', 'therapist', 'psychologist', 'counselling careers', 'mediator', 'join team'],
       aliases: ['counsellor', 'join counsellor', 'therapist']
     },
     {
       title: 'Careers at SPOUZY',
-      url: 'careers.htm',
+      url: 'careers',
       desc: 'Explore non-clinical career opportunities in sales coordination, digital marketing & performance marketing.',
       keywords: ['careers', 'careers at spouzy', 'jobs', 'hiring', 'work with us', 'openings', 'vacancies', 'employment'],
       aliases: ['careers', 'jobs', 'hiring']
     },
     {
       title: 'Careers: Sales Coordinator',
-      url: 'careers.htm#role-sales-coordinator',
+      url: 'careers#role-sales-coordinator',
       desc: 'Sales & Client Coordination: coordinate incoming enquiries, client scheduling & consultation care.',
       keywords: ['sales coordinator', 'client coordination', 'sales', 'careers sales', 'front desk', 'client support'],
       aliases: ['sales coordinator', 'sales']
     },
     {
       title: 'Careers: Digital Marketing Executive',
-      url: 'careers.htm#role-digital-marketing',
+      url: 'careers#role-digital-marketing',
       desc: 'Marketing: educational social media, content creation, copywriting, basic SEO & community engagement.',
       keywords: ['digital marketing executive', 'digital marketing', 'content marketing', 'social media', 'marketing', 'copywriting', 'seo'],
       aliases: ['digital marketing', 'marketing']
     },
     {
       title: 'Careers: Performance Marketing Specialist',
-      url: 'careers.htm#role-performance-marketing',
+      url: 'careers#role-performance-marketing',
       desc: 'Growth & Paid Media: Google Ads, Meta Ads campaigns, conversion tracking, analytics & lead generation.',
       keywords: ['performance marketing specialist', 'performance marketing', 'paid ads', 'google ads', 'meta ads', 'growth', 'ppc'],
       aliases: ['performance marketing', 'google ads', 'paid marketing']
@@ -968,58 +1016,58 @@ document.addEventListener('DOMContentLoaded', function () {
     // 5. Appointments & Contact
     {
       title: 'Practitioner Directory',
-      url: 'appointment.htm',
-      desc: 'Verified directory of medical doctors, psychologists & dispute mediators across pan-India centers.',
+      url: 'doctor-consultation',
+      desc: 'Directory of doctors, counsellors & mediators across our centres.',
       keywords: ['practitioner directory', 'directory', 'doctors', 'specialists directory', 'practitioners', 'clinicians', 'consultation desk'],
       aliases: ['practitioner directory', 'doctor directory', 'directory']
     },
     {
       title: 'Request an Appointment',
-      url: 'book-appoinment.htm',
+      url: 'book-appointment',
       desc: 'Schedule a private consultation with custom duration, date, mode & specialist selection.',
       keywords: ['request an appointment', 'book appointment', 'booking', 'schedule consultation', 'scheduler', 'book session', 'consultation'],
       aliases: ['appointment', 'book appointment', 'booking']
     },
     {
       title: 'Contact & Clinics',
-      url: 'contactus.htm',
-      desc: 'Pan-India clinic addresses (Mumbai, Pune, Delhi, Bengaluru), helpline & contact desk.',
-      keywords: ['contact & clinics', 'contact us', 'contact', 'clinics', 'mulund', 'mumbai', 'pune', 'delhi', 'bengaluru', 'helpline', 'directions'],
+      url: 'contact',
+      desc: 'Clinic addresses in Mumbai (Mulund) and Pune, online sessions across Maharashtra and Gujarat, helpline & contact desk.',
+      keywords: ['contact & clinics', 'contact us', 'contact', 'clinics', 'mulund', 'mumbai', 'pune', 'maharashtra', 'gujarat', 'helpline', 'directions'],
       aliases: ['contact', 'clinics', 'directions', 'phone']
     },
 
     // 6. Policies & Legal
     {
       title: 'Privacy Policy',
-      url: 'privacy-policy.htm',
+      url: 'privacy-policy',
       desc: 'How we collect, use and protect your data, cookies and our confidentiality promise.',
       keywords: ['privacy policy', 'privacy', 'confidentiality', 'confidentiality pledge', 'discretion', 'data protection', 'dpdp', 'security', 'cookie policy', 'cookies', 'cookie', 'tracking'],
       aliases: ['privacy', 'privacy policy', 'confidentiality', 'cookies']
     },
     {
       title: 'Terms of Use',
-      url: 'terms.htm',
+      url: 'terms',
       desc: 'Terms for consultations, online sessions, counselling consent, mediation and the medical and legal disclaimer.',
       keywords: ['terms of use', 'terms', 'terms and conditions', 'legal', 'agreement', 'teleconsultation', 'online consultation', 'telemedicine', 'informed consent', 'consent', 'disclaimer', 'medical disclaimer', 'legal disclaimer'],
       aliases: ['terms', 'terms of use', 'disclaimer', 'consent', 'teleconsultation']
     },
     {
       title: 'Refund & Cancellation Policy',
-      url: 'refund-policy.htm',
+      url: 'refund-policy',
       desc: 'Rescheduling, cancellations, refunds, payment methods and invoices.',
       keywords: ['refund & cancellation policy', 'refund policy', 'cancellation', 'refund', 'rescheduling', 'fees', 'payment policy', 'payment', 'billing', 'invoice', 'gst'],
       aliases: ['refund', 'cancellation', 'payment', 'billing']
     },
     {
       title: 'Delivery Policy',
-      url: 'delivery-policy.htm',
+      url: 'delivery-policy',
       desc: 'How e-books, webinar access and session links are delivered.',
       keywords: ['delivery policy', 'digital products delivery policy', 'digital products', 'ebook delivery', 'downloads'],
       aliases: ['delivery', 'digital delivery']
     },
     {
       title: 'Contact & Grievance Officer',
-      url: 'contactus.htm#grievance',
+      url: 'contact#grievance',
       desc: 'Raise a complaint with our Grievance Officer: acknowledged in 48 hours, resolved within one month.',
       keywords: ['grievance', 'grievance officer', 'grievance redressal', 'complaint', 'complaints', 'redressal'],
       aliases: ['grievance', 'complaints']
@@ -1028,49 +1076,49 @@ document.addEventListener('DOMContentLoaded', function () {
     // 7. Additional Guides & Resources
     {
       title: 'Reconnecting After Time Apart',
-      url: 'reconnecting-after-time-apart.htm',
+      url: 'reconnecting-after-time-apart',
       desc: 'Practical guide to rebuilding intimacy and trust after long-distance, deployment or time apart.',
       keywords: ['reconnecting after time apart', 'reconnecting', 'time apart', 'long distance', 'reunion', 'rebuilding trust'],
       aliases: ['reconnecting', 'time apart']
     },
     {
       title: 'Before a Shared Decision',
-      url: 'before-a-shared-decision.htm',
+      url: 'before-a-shared-decision',
       desc: 'Structured reflection for couples facing major life, career or relationship crossroads.',
       keywords: ['before a shared decision', 'shared decision', 'decisions', 'crossroads', 'couples planning'],
       aliases: ['decision', 'shared decision']
     },
     {
       title: 'Counselling Overview',
-      url: 'counselling.htm',
+      url: 'counselling',
       desc: 'Comprehensive approach to SPOUZY relationship counselling, methodology & care plans.',
       keywords: ['counselling overview', 'counselling', 'therapy', 'counseling', 'sessions', 'approach'],
       aliases: ['counselling', 'therapy']
     },
     {
       title: 'Coaching & Personal Guidance',
-      url: 'coaching.htm',
+      url: 'coaching',
       desc: 'Individual coaching for emotional resilience, communication agility & personal clarity.',
       keywords: ['coaching & personal guidance', 'coaching', 'personal guidance', 'clarity', 'coaching sessions'],
       aliases: ['coaching']
     },
     {
       title: 'Treatment & Clinical Overview',
-      url: 'treatment.htm',
+      url: 'treatment',
       desc: 'Clinical questions and guidelines when medical concerns overlap with relationship dynamics.',
       keywords: ['treatment & clinical overview', 'treatment', 'clinical', 'medical concerns', 'clinical care'],
       aliases: ['treatment', 'clinical']
     },
     {
       title: 'Corporate Training & PoSH',
-      url: 'training.htm',
+      url: 'training',
       desc: 'Executive wellness workshops, anti-harassment training & corporate PoSH compliance.',
       keywords: ['corporate training & posh', 'training', 'posh training', 'corporate workshops', 'sensitization'],
       aliases: ['training', 'corporate training']
     },
     {
       title: 'Webinars & E-books',
-      url: 'webinar-ebook.htm',
+      url: 'webinars-and-ebooks',
       desc: 'Digital educational resources, relationship webinars & downloadable guides.',
       keywords: ['webinars & e-books', 'webinar', 'ebook', 'e-books', 'guides', 'downloads'],
       aliases: ['webinar', 'ebook']
@@ -1079,14 +1127,14 @@ document.addEventListener('DOMContentLoaded', function () {
     // 8. Account Destinations (Honest navigation)
     {
       title: 'Patient Portal Login',
-      url: 'register.htm',
+      url: 'register',
       desc: 'Patient portal access desk (online self-service in development; direct booking available).',
       keywords: ['patient portal login', 'login', 'sign in', 'portal', 'account', 'patient access'],
       aliases: ['login', 'sign in', 'portal']
     },
     {
       title: 'Create Patient Account',
-      url: 'create-account.htm',
+      url: 'create-account',
       desc: 'Patient record creation status (online registration in testing; appointments booked directly).',
       keywords: ['create patient account', 'create account', 'register', 'sign up', 'new patient', 'account registration'],
       aliases: ['register', 'create account', 'sign up']
@@ -1281,9 +1329,9 @@ document.addEventListener('DOMContentLoaded', function () {
     restoreFocusToTrigger = false;
     closeSearch();
 
-    const currentPath = window.location.pathname.split('/').pop() || 'index.htm';
+    const currentPath = window.location.pathname.split('/').pop() || '/';
     const targetUrl = new URL(href, window.location.href);
-    const targetPath = targetUrl.pathname.split('/').pop() || 'index.htm';
+    const targetPath = targetUrl.pathname.split('/').pop() || '/';
     const targetHash = targetUrl.hash;
 
     if (targetPath === currentPath && targetHash) {
@@ -1609,7 +1657,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // =========================================================================
-  // 16. SHARED SPOUZY CONTACT & WHATSAPP CONFIGURATION
+  // 16. SHARED SPOUZY CONTACT CONFIGURATION (chat goes to SPOUZY Secure Chat)
   // =========================================================================
   const SPOUZY_CONTACT_CONFIG = {
     phoneDisplay: '+91 85919 45055',
@@ -1618,15 +1666,9 @@ document.addEventListener('DOMContentLoaded', function () {
     whatsappBaseUrl: 'https://wa.me/918591945055'
   };
 
-  // Safe WhatsApp Navigation & Fallback Handoff Function
+  // Hand-off to SPOUZY Secure Chat: the prepared text waits in the chat box until the visitor sends it
   function openWhatsAppHandoff(phone, messageText, feedbackContainer) {
-    const encodedMsg = encodeURIComponent(messageText);
-    const waUrl = 'https://wa.me/' + phone + '?text=' + encodedMsg;
-
-    // Direct navigation without delayed timers to prevent browser popup blocking
-    try {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-    } catch (err) {}
+    spOpenSecureChat(messageText);
 
     // Safe DOM construction for feedback and fallback
     if (feedbackContainer) {
@@ -1635,11 +1677,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
       const titleDiv = document.createElement('div');
       titleDiv.className = 'sp-form-handoff-title';
-      titleDiv.innerHTML = '<i class="fa fa-whatsapp" style="color: #25D366; font-size: 20px;" aria-hidden="true"></i> Continue in WhatsApp and press Send to complete your enquiry.';
+      titleDiv.innerHTML = '<i class="sp-securechat-ico" style="color: #8A402F; font-size: 20px;" aria-hidden="true"></i> Continue in SPOUZY Secure Chat and press Send to complete your enquiry.';
 
       const textP = document.createElement('p');
       textP.className = 'sp-form-handoff-text';
-      textP.textContent = 'Your form details have been prepared for SPOUZY at +91 85919 45055. Please review the prefilled message in WhatsApp and tap Send to dispatch.';
+      textP.textContent = 'Your form details are ready in SPOUZY Secure Chat. Please check the message there and tap Send.';
 
       const btnWrap = document.createElement('div');
       btnWrap.style.display = 'flex';
@@ -1648,11 +1690,11 @@ document.addEventListener('DOMContentLoaded', function () {
       btnWrap.style.marginTop = '12px';
 
       const fallbackLink = document.createElement('a');
-      fallbackLink.href = waUrl;
-      fallbackLink.target = '_blank';
-      fallbackLink.rel = 'noopener noreferrer';
+      fallbackLink.href = 'secure-chat';
+      fallbackLink.setAttribute('data-secure-chat', '');
+      fallbackLink.setAttribute('data-draft', messageText);
       fallbackLink.className = 'sp-form-handoff-btn';
-      fallbackLink.innerHTML = '<i class="fa fa-whatsapp" aria-hidden="true"></i> Open WhatsApp with my enquiry ↗';
+      fallbackLink.innerHTML = '<i class="sp-securechat-ico" aria-hidden="true"></i> Open Secure Chat with my enquiry ↗';
       btnWrap.appendChild(fallbackLink);
 
       if (messageText.length > 1800) {
@@ -1695,7 +1737,7 @@ document.addEventListener('DOMContentLoaded', function () {
         '<div class="sp-floating-panel" id="spFloatingPanel" role="dialog" aria-modal="false" aria-labelledby="spPanelHeading" hidden>' +
           '<div class="sp-floating-panel-header">' +
             '<div class="sp-floating-panel-title-wrap">' +
-              '<span class="sp-floating-wa-badge"><i class="fa fa-whatsapp" aria-hidden="true"></i></span>' +
+              '<span class="sp-floating-wa-badge"><i class="sp-securechat-ico" aria-hidden="true"></i></span>' +
               '<div>' +
                 '<h3 class="sp-floating-panel-title" id="spPanelHeading">Talk to SPOUZY</h3>' +
                 '<p class="sp-floating-panel-sub"><i class="fa fa-bolt" aria-hidden="true" style="color: var(--sp-copper-light); margin-right: 3px;"></i>Instant Chat &amp; Talk</p>' +
@@ -1704,14 +1746,14 @@ document.addEventListener('DOMContentLoaded', function () {
             '<button type="button" class="sp-floating-close-btn" id="spCloseWidgetBtn" aria-label="Close contact options">&times;</button>' +
           '</div>' +
           '<div class="sp-floating-panel-body">' +
-            '<p class="sp-floating-panel-text">Instant chat and talk support with our team on WhatsApp or direct call.</p>' +
+            '<p class="sp-floating-panel-text">Private chat with our team on SPOUZY Secure Chat, or call us directly.</p>' +
             '<div class="sp-floating-number-pill">' +
               '<i class="fa fa-phone" aria-hidden="true"></i> +91 85919 45055' +
             '</div>' +
             '<div class="sp-floating-actions">' +
-              '<a href="https://wa.me/918591945055?text=Hello%20SPOUZY%2C%20I%20would%20like%20to%20know%20more%20about%20your%20services.%20Please%20help%20me%20with%20my%20enquiry." ' +
-                 'class="sp-floating-btn sp-floating-btn-wa" target="_blank" rel="noopener noreferrer">' +
-                '<i class="fa fa-whatsapp" aria-hidden="true"></i> Chat on WhatsApp' +
+              '<a href="secure-chat" data-secure-chat ' +
+                 'class="sp-floating-btn sp-floating-btn-wa">' +
+                '<i class="sp-securechat-ico" aria-hidden="true"></i> SPOUZY Secure Chat' +
               '</a>' +
               '<a href="tel:+918591945055" class="sp-floating-btn sp-floating-btn-call">' +
                 '<i class="fa fa-phone" aria-hidden="true"></i> Call Now' +
@@ -1726,7 +1768,7 @@ document.addEventListener('DOMContentLoaded', function () {
         '</div>' +
         '<button type="button" class="sp-floating-launcher" id="spWidgetLauncher" aria-expanded="false" aria-controls="spFloatingPanel" aria-label="Instant Chat &amp; Talk - Open SPOUZY contact options">' +
           '<span class="sp-floating-launcher-inner">' +
-            '<i class="fa fa-whatsapp sp-floating-launcher-icon" aria-hidden="true"></i>' +
+            '<i class="sp-securechat-ico sp-floating-launcher-icon" aria-hidden="true"></i>' +
           '</span>' +
         '</button>' +
         '<div class="sp-floating-hover-label" id="spFloatingHoverLabel" aria-hidden="true">Instant Chat &amp; Talk</div>';
@@ -1997,7 +2039,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // =========================================================================
-  // 16B. CONTACT FORM HANDLER (contactus.htm)
+  // 16B. CONTACT FORM HANDLER (contact)
   // =========================================================================
   function initSpouzyContactForm() {
     const form = document.getElementById('spContactForm');
@@ -2036,7 +2078,7 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       if (!phone) {
-        showContactError('Please provide your contact phone or WhatsApp number.');
+        showContactError('Please provide your contact phone number.');
         if (phoneInput) phoneInput.focus();
         return;
       }
@@ -2081,7 +2123,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       const fullMessage = lines.join('\n');
 
-      // 1. Save the enquiry online (reference number), 2. offer WhatsApp as a follow-up
+      // 1. Save the enquiry online (reference number), 2. offer SPOUZY Secure Chat as a follow-up
       const submitBtn = document.getElementById('spContactSubmitBtn');
       const originalBtn = submitBtn ? submitBtn.innerHTML : '';
       contactBusy = true;
@@ -2109,7 +2151,7 @@ document.addEventListener('DOMContentLoaded', function () {
         spRenderHandoffCard(feedbackContainer, {
           tone: 'success',
           title: (res.duplicate ? 'We already received this enquiry.' : 'Enquiry received.') + ' Reference: <strong>' + spEscapeHtml(res.referenceNo) + '</strong>',
-          text: 'Our confidential advisory team will reach you by <strong>' + spEscapeHtml(preferredContact || 'your preferred method') + '</strong>. For a faster reply you can also message us on WhatsApp.',
+          text: 'Our confidential advisory team will reach you by <strong>' + spEscapeHtml(preferredContact || 'your preferred method') + '</strong>. For a faster reply you can also message us on SPOUZY Secure Chat.',
           waText: 'Reference: ' + res.referenceNo + '\n\n' + fullMessage
         });
         form.reset();
@@ -2117,10 +2159,10 @@ document.addEventListener('DOMContentLoaded', function () {
         spRenderHandoffCard(feedbackContainer, {
           tone: 'error',
           title: spEscapeHtml(res.message || 'We could not send your enquiry.'),
-          text: 'Please check the details and try again, or send it to us on WhatsApp instead.',
+          text: 'Please check the details and try again, or send it to us on SPOUZY Secure Chat instead.',
           extraHtml: spErrorListHtml(res),
           waText: fullMessage,
-          waLabel: 'Send on WhatsApp instead ↗'
+          waLabel: 'Send on Secure Chat instead ↗'
         });
       }
     });
@@ -2137,11 +2179,11 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // =========================================================================
-  // 16C. QUICK BOOKING FORM HANDLER (appointment.htm)
+  // 16C. QUICK BOOKING FORM HANDLER (doctor-consultation)
   // =========================================================================
   function initSpouzyQuickBookingForm() {
     const form = document.getElementById('spBookingForm');
-    // Only target appointment.htm (which has spConsultDate and does not have spTimePickerTrigger)
+    // Only target doctor-consultation (which has spConsultDate and does not have spTimePickerTrigger)
     if (!form || !document.getElementById('spConsultDate') || document.getElementById('spSchedulerBlock')) return;
 
     const validationError = document.getElementById('spQuickBookingValidationError');
@@ -2156,7 +2198,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const normQMode = qMode.trim().toLowerCase();
         const quickModeMap = {
           'virtual': 'virtual', 'online': 'virtual', 'video': 'virtual', 'telehealth': 'virtual',
-          'mumbai': 'mumbai', 'mulund': 'mumbai', 'pune': 'pune', 'delhi': 'delhi', 'bengaluru': 'bengaluru'
+          'mumbai': 'mumbai', 'mulund': 'mumbai', 'pune': 'pune'
         };
         if (Object.prototype.hasOwnProperty.call(quickModeMap, normQMode)) {
           const matched = quickModeMap[normQMode];
@@ -2194,7 +2236,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       if (!patientPhone) {
-        showQuickError('Please provide your mobile / WhatsApp number.');
+        showQuickError('Please provide your mobile number.');
         if (patientPhoneInput) patientPhoneInput.focus();
         return;
       }
@@ -2223,7 +2265,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (consultModeSelect && consultModeSelect.value) q.set('mode', consultModeSelect.value);
       if (dateVal) q.set('date', dateVal);
       if (doctorSelect && doctorSelect.value && doctorSelect.value !== 'any') q.set('practitioner', doctorSelect.value);
-      window.location.href = 'book-appoinment.htm' + (q.toString() ? '?' + q.toString() : '') + '#spBookingForm';
+      window.location.href = 'book-appointment' + (q.toString() ? '?' + q.toString() : '') + '#spBookingForm';
     });
 
     function getTodayISTString() {
@@ -2246,7 +2288,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // =========================================================================
-  // 16D. ADVANCED SCHEDULER & BOOKING HANDLER (book-appoinment.htm)
+  // 16D. ADVANCED SCHEDULER & BOOKING HANDLER (book-appointment)
   // =========================================================================
   function initSpouzyScheduler() {
     const form = document.getElementById('spBookingForm');
@@ -2432,7 +2474,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderAvailabilityNotice() {
       if (!availabilityNoticeText) return;
       if (state.apiDown) {
-        availabilityNoticeText.textContent = 'Live availability is temporarily unavailable. Please try again shortly or book with us on WhatsApp.';
+        availabilityNoticeText.textContent = 'Live availability is temporarily unavailable. Please try again shortly, or message us on SPOUZY Secure Chat.';
       } else if (state.bookingType === 'free' && earliestDate() > state.today) {
         availabilityNoticeText.textContent = 'Live availability · Free consultations open from ' + formatFullDate(earliestDate()) + '.';
       } else {
@@ -2547,7 +2589,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       if (data.error) {
-        slotMessage('<i class="fa fa-exclamation-circle" style="color:#c02a2a;margin-right:6px;"></i> We could not load live availability. Please refresh the page, or book with us on WhatsApp at +91 85919 45055.');
+        slotMessage('<i class="fa fa-exclamation-circle" style="color:#c02a2a;margin-right:6px;"></i> We could not load live availability. Please refresh the page, or call us on +91 85919 45055.');
         return;
       }
       if (data.is_closed) {
@@ -2682,7 +2724,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (current) {
         tone = 'warn';
         html = '<i class="fa fa-calendar" aria-hidden="true"></i> <span>You already have a consultation booked on <strong>' + spEscapeHtml(current.date_text) + ' at ' + spEscapeHtml(current.start_time) + '</strong> (' + spEscapeHtml(current.reference_no) + '). ' +
-          'You can book your next consultation after this one has taken place. <a href="account.htm#appointments">My appointments ↗</a></span>';
+          'You can book your next consultation after this one has taken place. <a href="account#appointments">My appointments ↗</a></span>';
       } else if (b.active) {
         tone = 'ok';
         html = '<i class="fa fa-check-circle" aria-hidden="true"></i> <span><strong>' + spEscapeHtml(b.label || 'Benefit') + ' verified.</strong> Your free consultation can be booked from today' +
@@ -2693,13 +2735,13 @@ document.addEventListener('DOMContentLoaded', function () {
         html = '<i class="fa fa-clock-o" aria-hidden="true"></i> <span>Your ' + (v.category === 'student' ? 'student' : 'ex-servicemen / defence') + ' ID is being checked. Once it is approved, free consultations open from today; until then from ' + formatFullDate(cfg.free.earliestDate) + '.</span>';
       } else if (v && v.status === 'rejected') {
         tone = 'error';
-        html = '<i class="fa fa-exclamation-circle" aria-hidden="true"></i> <span>We could not verify your ID: “' + spEscapeHtml(v.admin_message || '') + '” <a href="account.htm#id-verification">Upload again ↗</a></span>';
+        html = '<i class="fa fa-exclamation-circle" aria-hidden="true"></i> <span>We could not verify your ID: “' + spEscapeHtml(v.admin_message || '') + '” <a href="account#id-verification">Upload again ↗</a></span>';
       } else if (b.expired_on) {
         tone = 'info';
-        html = '<i class="fa fa-calendar" aria-hidden="true"></i> <span>Your student ID expired on ' + formatFullDate(b.expired_on) + ', so free consultations open from ' + formatFullDate(cfg.free.earliestDate) + '. <a href="account.htm#id-verification">Upload your new ID ↗</a></span>';
+        html = '<i class="fa fa-calendar" aria-hidden="true"></i> <span>Your student ID expired on ' + formatFullDate(b.expired_on) + ', so free consultations open from ' + formatFullDate(cfg.free.earliestDate) + '. <a href="account#id-verification">Upload your new ID ↗</a></span>';
       } else if (state.bookingType === 'free') {
         html = '<i class="fa fa-certificate" aria-hidden="true"></i> <span>Student or ex-serviceman / defence? ' +
-          (acc ? '<a href="account.htm#id-verification">Verify your ID</a>' : '<a href="create-account.htm?benefit=1&amp;next=' + encodeURIComponent('book-appoinment.htm?type=free') + '">Create your account with your ID</a>') +
+          (acc ? '<a href="account#id-verification">Verify your ID</a>' : '<a href="create-account?benefit=1&amp;next=' + encodeURIComponent('book-appointment?type=free') + '">Create your account with your ID</a>') +
           ' to book your free consultation without the 2-month wait.</span>';
       }
       benefitNotice.className = 'sp-benefit-notice is-' + tone;
@@ -2915,9 +2957,9 @@ document.addEventListener('DOMContentLoaded', function () {
         text = 'Your consultation is booked for ' + when + who + '.';
       }
       if (/(?:^|; )spouzy_customer=1/.test(document.cookie)) {
-        extra += '<p style="margin:10px 0 0;font-size:13.5px;">This appointment is saved in your account. <a href="account.htm#appointments" style="color:#8A402F;font-weight:700;text-decoration:underline;">View My appointments ↗</a></p>';
+        extra += '<p style="margin:10px 0 0;font-size:13.5px;">This appointment is saved in your account. <a href="account#appointments" style="color:#8A402F;font-weight:700;text-decoration:underline;">View My appointments ↗</a></p>';
       }
-      spRenderHandoffCard(feedbackContainer, { tone, title, text, extraHtml: extra, waText: bookingWhatsAppText(b), waLabel: 'Message us on WhatsApp ↗' });
+      spRenderHandoffCard(feedbackContainer, { tone, title, text, extraHtml: extra, waText: bookingWhatsAppText(b), waLabel: 'Message us on Secure Chat ↗' });
     }
 
     function renderPaymentStep(b, message) {
@@ -2971,7 +3013,7 @@ document.addEventListener('DOMContentLoaded', function () {
           if (verify.ok && verify.data && verify.data.success !== false) {
             renderConfirmation(b, { paid: true });
           } else {
-            renderPaymentStep(b, 'We could not verify the payment. If money was debited, contact us on WhatsApp with your reference number.');
+            renderPaymentStep(b, 'We could not verify the payment. If money was debited, message us on SPOUZY Secure Chat or call +91 85919 45055 with your reference number.');
           }
         },
         modal: {
@@ -3015,7 +3057,7 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
       if (consentInput && !consentInput.checked) { showBookingError('Please accept the Terms, Privacy Policy and Refund Policy to continue.'); consentInput.focus(); return; }
-      if (!window.SpouzyApi) return showBookingError('Online booking is unavailable right now. Please contact us on WhatsApp at +91 85919 45055.');
+      if (!window.SpouzyApi) return showBookingError('Online booking is unavailable right now. Please call us on +91 85919 45055.');
 
       // Log in / create account first (details are then filled in from the account)
       if (!(await ensureAccount(retried))) {
@@ -3028,7 +3070,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const patientEmail = (document.getElementById('spPatientEmail')?.value || '').trim();
       const patientNotes = (document.getElementById('spPatientNotes')?.value || '').trim();
       if (!patientName) { showBookingError('Please provide your name or discreet alias.'); document.getElementById('spPatientName')?.focus(); return; }
-      if (patientPhone.replace(/\D/g, '').length < 10) { showBookingError('Please provide a valid mobile / WhatsApp number with country code.'); document.getElementById('spPatientPhone')?.focus(); return; }
+      if (patientPhone.replace(/\D/g, '').length < 10) { showBookingError('Please provide a valid mobile number with country code.'); document.getElementById('spPatientPhone')?.focus(); return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(patientEmail)) { showBookingError('Please provide a valid confidential email ID.'); document.getElementById('spPatientEmail')?.focus(); return; }
 
       state.busy = true;
@@ -3141,7 +3183,43 @@ document.addEventListener('DOMContentLoaded', function () {
       state.bookingType = wantedType;
       state.activeDate = clampDate(wantedDate && /^\d{4}-\d{2}-\d{2}$/.test(wantedDate) ? wantedDate : state.today);
       setBookingType(wantedType, true);
+
+      // A session booked in SPOUZY Secure Chat: book-appointment?pay=REFERENCE opens its payment
+      const payRef = (params.get('pay') || '').trim().toUpperCase();
+      if (/^[A-Z0-9-]{6,40}$/.test(payRef) && window.SpouzyApi && window.SpouzyApi.getMyAppointments) resumePayment(payRef);
     })();
+
+    async function resumePayment(ref) {
+      if (!feedbackContainer) return;
+      const show = (tone, title, text) => {
+        spRenderHandoffCard(feedbackContainer, { tone, title, text });
+        feedbackContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      if (window.SpouzyAccount && !(await window.SpouzyAccount.getMe())) {
+        const ok = await ensureAccount(true);
+        if (!ok) return show('info', 'Please log in to pay for your session', 'Log in with the account you used in SPOUZY Secure Chat, and your booking will be here for you.');
+      }
+      const r = await window.SpouzyApi.getMyAppointments();
+      const a = r.ok && Array.isArray(r.data) ? r.data.find(x => String(x.reference_no).toUpperCase() === ref) : null;
+      if (!a) return show('info', 'We could not find this booking', 'Please log in with the account you used in SPOUZY Secure Chat. If you need any help, message us there and we will sort it out for you.');
+      if (a.payment_status === 'paid') return show('success', 'This session is already paid. Thank you!', 'Reference: <strong>' + spEscapeHtml(a.reference_no) + '</strong>. You can see it in <a href="account#appointments" style="color:#8A402F;font-weight:700;text-decoration:underline;">My appointments</a>.');
+      if (a.status !== 'hold' && a.status !== 'cancelled' && a.payment_status === 'pending') {
+        return show('info', 'Your session is reserved for you', 'Reference: <strong>' + spEscapeHtml(a.reference_no) + '</strong>. Online payment for this session is not open yet, so our team will contact you to complete the payment. Thank you for your patience.');
+      }
+      if (a.status !== 'hold' || (a.hold_expires_at && new Date(a.hold_expires_at) <= new Date())) {
+        return show('info', 'The time held for you has ended', 'We hold a paid session for 15 minutes while you pay, and that time has passed for <strong>' + spEscapeHtml(a.reference_no) + '</strong>. Please choose a time again below, or book it again in SPOUZY Secure Chat; we would love to see you.');
+      }
+      renderPaymentStep({
+        referenceNo: a.reference_no,
+        date: a.date,
+        startTime: String(a.start_time || '').slice(0, 5),
+        holdExpiresAt: a.hold_expires_at,
+        status: 'hold',
+        service: { name: a.service || 'Consultation' },
+        payment: { required: true, onlineEnabled: true, amountInr: a.amount_inr }
+      });
+      feedbackContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }
 
   // Initialize form and widget handlers
@@ -3306,7 +3384,7 @@ const topic = new URLSearchParams(location.search).get('topic');
 if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask about ' + topic + '.';
 
   // =========================================================================
-  // 19. DOCTOR & COUNSELLOR REGISTRATION ENGINE (join-doctor.htm & join-counsellor.htm)
+  // 19. DOCTOR & COUNSELLOR REGISTRATION ENGINE (join-doctor & join-counsellor)
   // =========================================================================
   function initSpouzyJoinForm() {
     const form = document.getElementById('spJoinAppForm');
@@ -3332,7 +3410,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
     }
 
     // -------------------------------------------------------------------------
-    // 1. WhatsApp Number "Same as Mobile" Synchronization
+    // 1. Second number ("Same as Mobile") synchronisation
     // -------------------------------------------------------------------------
     const mobileInput = document.getElementById('spMobile');
     const whatsappInput = document.getElementById('spWhatsapp');
@@ -3898,7 +3976,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
             <div class="sp-review-grid">
               <span class="sp-review-key">Full Name:</span><span class="sp-review-val">${fullName}</span>
               <span class="sp-review-key">Gender / DOB:</span><span class="sp-review-val">${gender} · ${dob}</span>
-              <span class="sp-review-key">Mobile / WhatsApp:</span><span class="sp-review-val">${mobile} / ${whatsapp}</span>
+              <span class="sp-review-key">Mobile numbers:</span><span class="sp-review-val">${mobile} / ${whatsapp}</span>
               <span class="sp-review-key">Email ID:</span><span class="sp-review-val">${email}</span>
               <span class="sp-review-key">Photograph:</span><span class="sp-review-val">${attachedFiles.photo ? attachedFiles.photo.name + ' (' + formatBytes(attachedFiles.photo.size) + ')' : 'None'}</span>
             </div>
@@ -3957,7 +4035,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
           <div class="sp-wa-notice-box">
             <i class="fa fa-info-circle"></i>
             <div>
-              <strong>Important WhatsApp Document Notice:</strong> Files selected in this form are held in your browser memory for review and are not automatically uploaded to a server. When you tap <strong>Continue on WhatsApp</strong>, WhatsApp will open with your complete application text and document checklist. You must <strong>manually attach your photograph and certificates (including council registration certificate)</strong> directly in the WhatsApp chat with SPOUZY (+91 85919 45055) to complete your application.
+              <strong>Documents:</strong> When you press <strong>Submit</strong>, your photograph and certificates (including the council registration certificate) are uploaded securely with your application and you receive a reference number. If you have questions afterwards, tap <strong>Continue on Secure Chat</strong> to message our team privately on SPOUZY Secure Chat.
             </div>
           </div>
         `;
@@ -4034,7 +4112,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
       }
     }
 
-    // Save online first (reference number), then continue on WhatsApp
+    // Save online first (reference number), then continue on SPOUZY Secure Chat
     joinSaveFlow = spCreateSaveFlow({
       submitBtn: document.getElementById('spReviewSubmitBtn'),
       whatsappBtn: reviewWhatsappBtn,
@@ -4057,7 +4135,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
   /* ==========================================================================
      SPOUZY CAREERS PAGE CONTROLLER
      Manages role detail accordions, apply pre-selection, resume dropzone,
-     inline validation, review modal, and WhatsApp application handoff.
+     inline validation, review modal, and SPOUZY Secure Chat follow-up.
      ========================================================================== */
   function initSpouzyCareersPage() {
     const pageContainer = document.querySelector('.spouzy-careers-page');
@@ -4342,7 +4420,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
         }
         const cleanWa = whatsapp.replace(/[^0-9]/g, '');
         if (!cleanWa || cleanWa.length < 8) {
-          showFormError('Please provide a valid WhatsApp number (at least 8 digits).');
+          showFormError('Please provide a valid mobile number (at least 8 digits).');
           document.getElementById('spCareerWhatsapp')?.focus();
           return;
         }
@@ -4399,7 +4477,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
                 <span class="sp-review-key">Full Name:</span><span class="sp-review-val"><strong>${fullName}</strong></span>
                 <span class="sp-review-key">Email:</span><span class="sp-review-val">${email}</span>
                 <span class="sp-review-key">Mobile Number:</span><span class="sp-review-val">${fullMobile}</span>
-                <span class="sp-review-key">WhatsApp Number:</span><span class="sp-review-val">${fullWa}</span>
+                <span class="sp-review-key">Mobile Number:</span><span class="sp-review-val">${fullWa}</span>
                 <span class="sp-review-key">Current City:</span><span class="sp-review-val">${city}</span>
               </div>
             </div>
@@ -4432,7 +4510,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
             <div class="sp-wa-notice-box">
               <i class="fa fa-info-circle"></i>
               <div>
-                <strong>Important WhatsApp Document Notice:</strong> Your application details will open in WhatsApp. A WhatsApp link cannot attach a selected file automatically. <strong>Please attach your resume (${attachedResume.name}) manually in WhatsApp</strong> before sending your message to SPOUZY (+91 85919 45055).
+                <strong>Resume:</strong> When you press <strong>Submit</strong>, your resume (${attachedResume.name}) is uploaded securely with your application. If you have questions afterwards, tap <strong>Continue on Secure Chat</strong> to message our team privately.
               </div>
             </div>
           `;
@@ -4479,7 +4557,7 @@ if (enquiry && topic && !enquiry.value) enquiry.value = 'I would like to ask abo
       });
     }
 
-    // Save online first (reference number), then continue on WhatsApp
+    // Save online first (reference number), then continue on SPOUZY Secure Chat
     careerSaveFlow = spCreateSaveFlow({
       submitBtn: document.getElementById('spCareerReviewSubmitBtn'),
       whatsappBtn: reviewWhatsappBtn,

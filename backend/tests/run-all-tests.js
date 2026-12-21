@@ -270,7 +270,7 @@ async function runTestSuite() {
       role_type: 'doctor', title: 'Dr', first_name: 'Vikram', last_name: 'Mehta', gender: 'Male', dob: '1982-05-14',
       mobile: '+91 98200 11223', whatsapp: '+91 98200 11223', email: 'dr.vikram.mehta@example.com',
       practice_status: 'Private Practice & Visiting Consultant', experience_years: '16 years',
-      institution_name: 'PSG Clinic & Lilavati Hospital', specialisation: 'Intimate Aesthetics & Reproductive Medicine',
+      institution_name: 'PSG Clinic & Lilavati Hospital', specialisation: 'Women’s & Men’s Health & Reproductive Medicine',
       objective: 'To provide confidential intimate health care.', primary_qualification: 'MBBS',
       primary_college: 'KEM Hospital & Seth GS Medical College', primary_year: '2005', primary_grade: 'First Class',
       council_name: 'Maharashtra Medical Council', registration_number: 'MMC-2005-08-1429', state_jurisdiction: 'Maharashtra',
@@ -307,7 +307,7 @@ async function runTestSuite() {
       role_type: 'counsellor', title: 'Ms', first_name: 'Ananya', last_name: 'Deshmukh', gender: 'Female', dob: '1990-02-02',
       mobile: '+91 98111 22334', whatsapp: '+91 98111 22334', email: 'ananya.deshmukh@example.com',
       practice_status: 'Independent', experience_years: '8 years', institution_name: 'Independent Practice',
-      specialisation: 'Couples & Marital Therapy', objective: 'Support couples through change.',
+      specialisation: 'Couples & Marriage Counselling', objective: 'Support couples through change.',
       primary_qualification: 'M.A. Applied Psychology', primary_college: 'TISS Mumbai', primary_year: '2014', primary_grade: 'A',
       council_name: 'Not Applicable', registration_number: 'Not Applicable', state_jurisdiction: 'N/A',
       preferred_hours_from: '09:00', preferred_hours_to: '17:00', declaration_agreed: 'true', typed_signature: 'Ananya Deshmukh'
@@ -794,8 +794,8 @@ async function runTestSuite() {
       dupPhoneReg.status === 409 && !!dupPhoneReg.data.errors?.phone && phoneLogin.status === 200);
 
     const trail = await requestApi('POST', '/api/customer/activity', { events: [
-      { event: 'page_view', page: '/book-appoinment.htm?type=free', title: 'Book', at: new Date(Date.now() - 60000).toISOString(), beforeLogin: true },
-      { event: 'click', page: '/book-appoinment.htm', label: 'Confirm Appointment', href: '#' },
+      { event: 'page_view', page: '/book-appointment?type=free', title: 'Book', at: new Date(Date.now() - 60000).toISOString(), beforeLogin: true },
+      { event: 'click', page: '/book-appointment', label: 'Confirm Appointment', href: '#' },
       { event: 'keystrokes', page: '/x', label: 'secret' }
     ] }, custWrite);
     const custId = bookedRow.user_id;
@@ -817,7 +817,7 @@ async function runTestSuite() {
     console.log('\n--- Phase 7f: Chat assistant ---');
     const guestChat = await requestApi('POST', '/api/customer/chat/start', {});
     const staffChat = await requestApi('POST', '/api/customer/chat/start', {}, auth);
-    const chatStart = await requestApi('POST', '/api/customer/chat/start', { page: '/index.htm' }, custWrite);
+    const chatStart = await requestApi('POST', '/api/customer/chat/start', { page: '/' }, custWrite);
     const convId = chatStart.data.data && chatStart.data.data.conversationId;
     const say = async (text) => (await requestApi('POST', '/api/customer/chat/message', { conversationId: convId, text }, custWrite)).data.data.messages[0];
     const preSvc = await sequelize.models.Service.findOne({ where: { slug: 'premarital' } });
@@ -830,7 +830,7 @@ async function runTestSuite() {
     recordTest('Chat needs a customer login and answers prices, package contents, email and clinic (incl. Hinglish and typos)',
       [401, 403].includes(guestChat.status) && staffChat.status === 403 && chatStart.status === 200 && /Riya/.test(chatStart.data.data.messages[0].text) &&
       chatStart.data.data.idleSeconds === 30 &&
-      aPrice.text.includes(preInr) && aPrice.links.some(l => l.url === 'pre-marriage.htm') && aHinglish.text.includes(preInr) &&
+      aPrice.text.includes(preInr) && aPrice.links.some(l => l.url === 'pre-marriage-counselling') && aHinglish.text.includes(preInr) &&
       /Three 60-minute couple sessions/.test(aPkg.text) && /care@spouzy\.com|@/.test(aEmail.text) && /Koregaon/.test(aClinic.text));
 
     const aUnknown = await say('do you speak tamil');
@@ -883,7 +883,7 @@ async function runTestSuite() {
     const today = todayIST();
     const offersNone = await requestApi('GET', '/api/offers');
     const singlePk = (await requestApi('GET', '/api/admin/packages', null, auth)).data.data.find(p => p.slug === 'single-session');
-    const imageOffer = { title: 'Festive Wellness Week', description: 'Free 10-minute follow-up call with any session.', image_path: 'image/hero-marriage.webp', badge_text: 'Festive Offer', cta_url: 'pre-marriage.htm' };
+    const imageOffer = { title: 'Festive Wellness Week', description: 'Free 10-minute follow-up call with any session.', image_path: 'image/hero-marriage.webp', badge_text: 'Festive Offer', cta_url: 'pre-marriage-counselling' };
     const edOffer = await requestApi('POST', '/api/admin/offers', imageOffer, edAuth);
     const edPrice = await requestApi('POST', '/api/admin/offers', { ...imageOffer, title: 'Cheaper session', package_id: singlePk.id, offer_price_inr: 999 }, edAuth);
     const opsOffers = await requestApi('GET', '/api/admin/offers', null, opsAuth);
@@ -893,7 +893,7 @@ async function runTestSuite() {
     recordTest('Offers: no offer = empty list (no popup); editors add image offers but not offer prices; operations can only view',
       offersNone.status === 200 && offersNone.data.data.offers.length === 0 &&
       edOffer.status === 201 && edPrice.status === 403 && opsOffers.status === 200 && opsCreate.status === 403 && guestOffers.status === 401 &&
-      offersOne.data.data.offers.length === 1 && offersOne.data.data.offers[0].title === 'Festive Wellness Week' && offersOne.data.data.offers[0].cta_url === 'pre-marriage.htm');
+      offersOne.data.data.offers.length === 1 && offersOne.data.data.offers[0].title === 'Festive Wellness Week' && offersOne.data.data.offers[0].cta_url === 'pre-marriage-counselling');
 
     const noImage = await requestApi('POST', '/api/admin/offers', { title: 'X', image_path: 'image/does-not-exist.jpg' }, auth);
     const tooHigh = await requestApi('POST', '/api/admin/offers', { ...imageOffer, package_id: singlePk.id, offer_price_inr: singlePk.price_inr }, auth);
@@ -913,7 +913,7 @@ async function runTestSuite() {
       noImage.status === 400 && !!noImage.data.errors?.image_path && tooHigh.status === 400 && !!tooHigh.data.errors?.offer_price_inr &&
       freePrice.status === 400 && badDates.status === 400 && !!badDates.data.errors?.end_date && badLink.status === 400 && !!badLink.data.errors?.cta_url &&
       priced.status === 201 && statuses === 'ended,live,live,off,scheduled' &&
-      pubOffers.data.data.offers.length === 2 && pubOffers.data.data.offers.some(o => o.package && o.package.offer_price_inr === 1499 && o.cta_url === 'packages.htm#pkg-single-session') &&
+      pubOffers.data.data.offers.length === 2 && pubOffers.data.data.offers.some(o => o.package && o.package.offer_price_inr === 1499 && o.cta_url === 'packages#pkg-single-session') &&
       offPk.price_inr === 1499 && offPk.compare_at_inr === 1999 && offPk.offer && offPk.offer.has_price && offPk.offer.save_inr === 500 && offPk.offer.title === 'Diwali Session Offer');
 
     await paymentService.saveGatewayConfig({ provider: 'razorpay', mode: 'test', key_id: 'rzp_test_integrationKey123', is_active: true });
@@ -1098,10 +1098,10 @@ async function runTestSuite() {
 
     // FAQs: placement, Excel sample, upload preview/apply, download
     await Faq.destroy({ where: {} });
-    const fHome = await requestApi('POST', '/api/admin/faqs', { question: 'Is our session strictly confidential?', answer_text: 'Yes. See our [Privacy Policy](privacy-policy.htm#confidentiality).', show_on_home: true, show_on_faq_page: false }, auth);
+    const fHome = await requestApi('POST', '/api/admin/faqs', { question: 'Is our session strictly confidential?', answer_text: 'Yes. See our [Privacy Policy](privacy-policy#confidentiality).', show_on_home: true, show_on_faq_page: false }, auth);
     const fTemplate = await requestApi('GET', '/api/admin/faqs/template', null, auth);
     const xlsxUtil = require('../src/utils/xlsx');
-    const header = ['ID (empty = new)', 'Category', 'Question *', 'Answer *', 'Order', 'Show on website', 'FAQ page', 'Pre-Marriage', 'Post-Marriage', 'Relationship Guidance', 'Intimate Health Care', 'Intimate Aesthetics Treatment', 'Divorce Mediation', 'Prevent Sexual Violence'];
+    const header = ['ID (empty = new)', 'Category', 'Question *', 'Answer *', 'Order', 'Show on website', 'FAQ page', 'Pre-Marriage', 'Post-Marriage', 'Relationship Guidance', 'Intimate Health Care', 'Women’s & Men’s Health Clinic', 'Divorce Mediation', 'Harassment Support (PoSH)'];
     const rowsX = [];
     for (let i = 1; i <= 420; i++) rowsX.push(['', i % 2 ? 'Pre-Marriage' : 'Fees', `Bulk question ${i}?`, `Answer ${i}\n- first point\n- second point`, '', 'Yes', 'Yes', i % 2 ? 'Yes' : '', '', '', i % 5 === 0 ? 'Yes' : 'No', '', '', '']);
     rowsX.push(['', 'EXAMPLE (delete this row)', 'EXAMPLE: sample', 'x', '', 'Yes', 'Yes', '', '', '', '', '', '', '']);
@@ -1141,7 +1141,7 @@ async function runTestSuite() {
     recordTest('FAQs show where chosen: FAQ page, homepage only, and each "What We Do" page; answers keep bullets and links',
       fPagePre.data.total === 210 && fPageHealth.data.total === 84 && fFaqPage.data.data.length === 420 &&
       fHomeList.data.data.length === 1 && fHomeList.data.data[0].id === fHome.data.data.id && !fFaqPage.data.data.some(f => f.id === fHome.data.data.id) &&
-      /<ul><li>first point<\/li>/.test(fPagePre.data.data[0].answer_html) && /<a href="privacy-policy.htm#confidentiality">/.test(fHome.data.data.answer_html));
+      /<ul><li>first point<\/li>/.test(fPagePre.data.data[0].answer_html) && /<a href="privacy-policy#confidentiality">/.test(fHome.data.data.answer_html));
 
     const someIds = fFaqPage.data.data.slice(0, 5).map(f => f.id);
     const fBulk = await requestApi('POST', '/api/admin/faqs/bulk', { ids: someIds, action: 'add_page', page: 'divorce-mediation' }, auth);
@@ -1302,6 +1302,225 @@ async function runTestSuite() {
       resBadBackMagic.status === 400 && resBadBranch.status === 400 && !!resBadBranch.data.errors?.service_branch &&
       assetsBeforeBad === assetsAfterBad && compatVerifyStatus.data.data.latest === null);
     await UserModel.destroy({ where: { email: 'regcompat@example.com' } }).catch(() => {});
+
+    // -----------------------------------------------------------------------
+    // Phase 7j: Webinars & Trainings (schema, 4 combinations, privacy, popup, RBAC, SEO)
+    // -----------------------------------------------------------------------
+    console.log('\n--- Phase 7j: Webinars & Trainings ---');
+    const { TrainingEvent } = sequelize.models;
+    await TrainingEvent.destroy({ where: {} });
+
+    const evEmpty = await requestApi('GET', '/api/events');
+    const popEmpty = await requestApi('GET', '/api/events/popup');
+    recordTest('Webinars & Trainings: empty DB returns zero events cleanly',
+      evEmpty.status === 200 && evEmpty.data.data.upcoming.length === 0 && evEmpty.data.data.past.length === 0 &&
+      popEmpty.status === 200 && popEmpty.data.data.events.length === 0);
+
+    const futStart = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+    const futEnd = new Date(Date.now() + 7 * 24 * 3600 * 1000 + 3600 * 1000).toISOString();
+    const pastStart = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString();
+    const pastEnd = new Date(Date.now() - 14 * 24 * 3600 * 1000 + 3600 * 1000).toISOString();
+
+    const badDate = await requestApi('POST', '/api/admin/events', {
+      title: 'Bad Dates', event_type: 'webinar', delivery_mode: 'online', short_description: 'Test',
+      start_at: futEnd, end_at: futStart, online_platform: 'Zoom', is_free: true
+    }, auth);
+    const badPaid = await requestApi('POST', '/api/admin/events', {
+      title: 'Bad Paid', event_type: 'training', delivery_mode: 'online', short_description: 'Test',
+      start_at: futStart, end_at: futEnd, online_platform: 'Zoom', is_free: false, price_rupees: 0
+    }, auth);
+    const badOffline = await requestApi('POST', '/api/admin/events', {
+      title: 'Bad Offline', event_type: 'webinar', delivery_mode: 'offline', short_description: 'Test',
+      start_at: futStart, end_at: futEnd, is_free: true
+    }, auth);
+    const badUrl = await requestApi('POST', '/api/admin/events', {
+      title: 'Bad URL', event_type: 'webinar', delivery_mode: 'online', short_description: 'Test',
+      start_at: futStart, end_at: futEnd, online_platform: 'Zoom', meeting_url: 'javascript:alert(1)', is_free: true
+    }, auth);
+    recordTest('Events validation rejects bad dates, invalid paid price, missing offline venue & dangerous URLs',
+      badDate.status === 400 && badPaid.status === 400 && badOffline.status === 400 && badUrl.status === 400);
+
+    // Create all 4 combinations + past event via Content Editor & Admin
+    const onWebRes = await requestApi('POST', '/api/admin/events', {
+      title: 'Online Webinar Test',
+      event_type: 'webinar',
+      delivery_mode: 'online',
+      short_description: 'Live online relationship Q&A.',
+      description_html: '<p>Welcome to <strong>session</strong></p><script>alert(1)</script><p onclick="bad()">agenda</p>',
+      banner_image_path: 'image/events/demo-online-webinar.jpg',
+      start_at: futStart,
+      end_at: futEnd,
+      timezone: 'Asia/Kolkata',
+      is_free: true,
+      online_platform: 'Zoom',
+      meeting_url: 'https://zoom.us/j/secret12345',
+      meeting_visibility: 'after_registration',
+      status: 'published',
+      popup_enabled: true,
+      popup_priority: 50
+    }, edAuth);
+    const offWebRes = await requestApi('POST', '/api/admin/events', {
+      title: 'Offline Webinar Test',
+      event_type: 'webinar',
+      delivery_mode: 'offline',
+      short_description: 'In-person Mumbai seminar.',
+      banner_image_path: 'image/events/demo-offline-webinar.jpg',
+      start_at: new Date(Date.now() + 9 * 24 * 3600 * 1000).toISOString(),
+      end_at: new Date(Date.now() + 9 * 24 * 3600 * 1000 + 5400 * 1000).toISOString(),
+      is_free: true,
+      venue_name: 'SPOUZY Hall',
+      venue_address: 'BKC Mumbai',
+      venue_city: 'Mumbai',
+      status: 'published',
+      popup_enabled: true,
+      popup_priority: 10
+    }, auth);
+    const onTrainRes = await requestApi('POST', '/api/admin/events', {
+      title: 'Online Training Test',
+      event_type: 'training',
+      delivery_mode: 'online',
+      short_description: 'Paid skills training online.',
+      start_at: futStart,
+      end_at: futEnd,
+      is_free: false,
+      price_rupees: 1500,
+      online_platform: 'Google Meet',
+      meeting_url: 'https://meet.google.com/public-room-test',
+      meeting_visibility: 'public',
+      status: 'published'
+    }, auth);
+    const offTrainRes = await requestApi('POST', '/api/admin/events', {
+      title: 'Offline Training Test',
+      event_type: 'training',
+      delivery_mode: 'offline',
+      short_description: 'In-person PoSH workshop.',
+      start_at: futStart,
+      end_at: futEnd,
+      is_free: false,
+      price_rupees: 2500,
+      venue_name: 'Bengaluru Centre',
+      venue_address: 'Indiranagar 100ft Rd',
+      venue_city: 'Bengaluru',
+      status: 'draft'
+    }, auth);
+    const pastRes = await requestApi('POST', '/api/admin/events', {
+      title: 'Past Webinar Archive Test',
+      event_type: 'webinar',
+      delivery_mode: 'online',
+      short_description: 'Completed past session.',
+      start_at: pastStart,
+      end_at: pastEnd,
+      is_free: true,
+      online_platform: 'Zoom',
+      status: 'published',
+      popup_enabled: true
+    }, auth);
+
+    const onWeb = onWebRes.data.data;
+    const offTrain = offTrainRes.data.data;
+
+    // RBAC checks (operations staff can view, not mutate; customer denied)
+    const opsListEv = await requestApi('GET', '/api/admin/events', null, opsAuth);
+    const opsCreateEv = await requestApi('POST', '/api/admin/events', {
+      title: 'Ops Denied', event_type: 'webinar', delivery_mode: 'online', short_description: 'X', start_at: futStart, end_at: futEnd, online_platform: 'Zoom'
+    }, opsAuth);
+    const custDeniedEv = await requestApi('GET', '/api/admin/events', null, stCookie);
+
+    // Private meeting URL + XSS + /media/public/... banner path regression
+    const { toPublicJson } = require('../src/services/event.service');
+    const pubMediaPathTest = toPublicJson({
+      ...onWeb,
+      banner_image_path: '/media/public/sample-event-banner.webp'
+    });
+    const pubAll = await requestApi('GET', '/api/events');
+    const pubDetail = await requestApi('GET', `/api/events/${onWeb.slug}`);
+    const pubTrainPublicLink = await requestApi('GET', `/api/events/${onTrainRes.data.data.slug}`);
+    const pubDraftBlocked = await requestApi('GET', `/api/events/${offTrain.slug}`);
+    const pubPopup = await requestApi('GET', '/api/events/popup');
+
+    recordTest('Webinars & Trainings: 4 types/modes, XSS sanitized, draft excluded, private meeting URL hidden & RBAC enforced',
+      onWebRes.status === 201 && offWebRes.status === 201 && onTrainRes.status === 201 && offTrainRes.status === 201 && pastRes.status === 201 &&
+      opsListEv.status === 200 && opsCreateEv.status === 403 && custDeniedEv.status === 403 &&
+      !pubMediaPathTest.banner_image_path?.includes('/media/media/') &&
+      pubAll.data.data.upcoming.length === 3 && pubAll.data.data.past.length === 1 &&
+      !onWeb.description_html.includes('<script') && !onWeb.description_html.includes('onclick') &&
+      pubDetail.data.data.meeting_url === null && pubDetail.data.data.has_meeting_link === true &&
+      pubTrainPublicLink.data.data.meeting_url === 'https://meet.google.com/public-room-test' &&
+      pubDraftBlocked.status === 404 &&
+      pubPopup.data.data.events.length === 2 && !pubPopup.data.data.events.some(e => e.slug === pastRes.data.data.slug));
+
+    // Mode switching clears stale offline venue fields when switching offline -> online
+    const pubOffTrain = await requestApi('PATCH', `/api/admin/events/${offTrain.id}/publish`, { publish: true }, auth);
+    const switchedToOnline = await requestApi('PUT', `/api/admin/events/${offTrain.id}`, {
+      ...offTrain,
+      delivery_mode: 'online',
+      online_platform: 'Microsoft Teams',
+      price_rupees: 2500
+    }, auth);
+    recordTest('Mode switch from offline to online clears stale venue fields',
+      pubOffTrain.status === 200 && switchedToOnline.status === 200 &&
+      switchedToOnline.data.data.delivery_mode === 'online' && switchedToOnline.data.data.venue_name === null &&
+      switchedToOnline.data.data.venue_city === null && switchedToOnline.data.data.online_platform === 'Microsoft Teams');
+
+    // Lifecycle: hide/restore, cancel, archive, global popup kill-switch
+    await requestApi('PATCH', `/api/admin/events/${onWeb.id}/hide`, { hidden: true }, auth);
+    const afterHidePopup = await requestApi('GET', '/api/events/popup');
+    const sitemapAfterHide = await new Promise((resolve, reject) => {
+      http.get(`${baseUrl}/sitemap.xml`, (r) => { let xml = ''; r.on('data', d => { xml += d; }); r.on('end', () => resolve({ status: r.statusCode, xml })); }).on('error', reject);
+    });
+    await requestApi('PATCH', `/api/admin/events/${onWeb.id}/hide`, { hidden: false }, auth);
+    await requestApi('PUT', '/api/admin/settings', { events_popup_enabled: 'false' }, auth);
+    const afterGlobalOff = await requestApi('GET', '/api/events/popup');
+    await requestApi('PUT', '/api/admin/settings', { events_popup_enabled: 'true' }, auth);
+    await requestApi('PATCH', `/api/admin/events/${onWeb.id}/popup`, { popup_enabled: true }, auth);
+
+    // Cancelled event exclusion check on offline webinar
+    await requestApi('PATCH', `/api/admin/events/${offWebRes.data.data.id}/cancel`, { cancel: true }, auth);
+    const pubAfterCancel = await requestApi('GET', '/api/events');
+    const slugAfterCancel = await requestApi('GET', `/api/events/${offWebRes.data.data.slug}`);
+    await requestApi('PATCH', `/api/admin/events/${offWebRes.data.data.id}/cancel`, { cancel: false }, auth);
+
+    // SSR metadata & JSON-LD privacy check + sitemap check
+    const ssrRes = await new Promise((resolve, reject) => {
+      http.get(`${baseUrl}/webinars-and-training?event=${encodeURIComponent(onWeb.slug)}`, (r) => {
+        let html = '';
+        r.on('data', d => { html += d; });
+        r.on('end', () => resolve({ status: r.statusCode, html }));
+      }).on('error', reject);
+    });
+    const sitemapRes = await new Promise((resolve, reject) => {
+      http.get(`${baseUrl}/sitemap.xml`, (r) => {
+        let xml = '';
+        r.on('data', d => { xml += d; });
+        r.on('end', () => resolve({ status: r.statusCode, xml }));
+      }).on('error', reject);
+    });
+    recordTest('Popup kill-switch, hide/restore, cancel exclusion, SSR Event JSON-LD without meeting_url leak & immediate sitemap invalidation',
+      afterHidePopup.data.data.events.every(e => e.slug !== onWeb.slug) &&
+      sitemapAfterHide.status === 200 && !sitemapAfterHide.xml.includes(onWeb.slug) &&
+      !pubAfterCancel.data.data.upcoming.some(e => e.slug === offWebRes.data.data.slug) && slugAfterCancel.status === 404 &&
+      afterGlobalOff.data.data.popup_enabled === false && afterGlobalOff.data.data.events.length === 0 &&
+      ssrRes.status === 200 && ssrRes.html.includes('Online Webinar Test') && ssrRes.html.includes('"@type":"Event"') && !ssrRes.html.includes('secret12345') &&
+      sitemapRes.status === 200 && sitemapRes.xml.includes('/webinars-and-training?event=' + onWeb.slug));
+
+    // Production guard + idempotent demo seeder check
+    const { seedDemoEvents } = require('../src/scripts/seed-demo-events');
+    const prevNodeEnv = process.env.NODE_ENV;
+    let prodBlocked = false;
+    try {
+      process.env.NODE_ENV = 'production';
+      await seedDemoEvents();
+    } catch (e) {
+      prodBlocked = /production/i.test(e.message);
+    } finally {
+      process.env.NODE_ENV = prevNodeEnv;
+    }
+    const seedRun1 = await seedDemoEvents();
+    const seedRun2 = await seedDemoEvents();
+    recordTest('Demo seeder blocks production by default and seeds idempotently in non-production',
+      prodBlocked && seedRun1.created === 5 && seedRun2.created === 0 && seedRun2.skipped === 5);
+
+    await TrainingEvent.destroy({ where: {} });
 
     // -----------------------------------------------------------------------
     // STEP 12: CSV Formula Injection Protection

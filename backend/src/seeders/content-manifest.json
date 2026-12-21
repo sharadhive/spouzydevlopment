@@ -80,9 +80,9 @@
   ],
   "heroBanners": [
     {
-      "admin_title": "Marriage & Couples Therapy",
+      "admin_title": "Marriage & Couples Counselling",
       "tag_eyebrow": "PSG CLINICAL WING",
-      "category_sub": "Marriage & Couples Therapy",
+      "category_sub": "Marriage & Couples Counselling",
       "headline": "Space to Talk.",
       "headline_emphasis": "Room to Reconnect.",
       "description": "Make space for the conversation you keep postponing. Explore communication, trust and everyday life together.",
@@ -92,7 +92,7 @@
         "Pre- & Post-Marital Guidance"
       ],
       "cta_label": "Book Marriage Session ↗",
-      "cta_url": "book-appoinment.htm?service=couples-therapy",
+      "cta_url": "book-appointment?service=couples-therapy",
       "secondary_cta_label": "Explore Care Options →",
       "secondary_cta_url": "#services",
       "image_path": "image/hero-marriage.webp",
@@ -109,12 +109,12 @@
       "headline_emphasis": "Thoughtful Medical Care.",
       "description": "Bring your questions about intimacy and physical health to an individual consultation.",
       "pills": [
-        "Certified Medical Doctors",
-        "Breast & Genital Specialized Clinic",
-        "100% Private Consultations"
+        "Registered Medical Doctors",
+        "Women’s & Men’s Health Clinic",
+        "Private Consultations"
       ],
       "cta_label": "Consult a Doctor Online ↗",
-      "cta_url": "book-appoinment.htm?service=intimacy-clinic",
+      "cta_url": "book-appointment?service=intimacy-clinic",
       "secondary_cta_label": "Explore Clinical Services →",
       "secondary_cta_url": "#services",
       "image_path": "image/hero-clinical.webp",
@@ -136,9 +136,9 @@
         "Asset & Financial Settlement"
       ],
       "cta_label": "Schedule Private Mediation ↗",
-      "cta_url": "contactus.htm",
+      "cta_url": "contact",
       "secondary_cta_label": "Learn About PSG →",
-      "secondary_cta_url": "about-profile.htm",
+      "secondary_cta_url": "about-profile",
       "image_path": "image/hero-mediation.webp",
       "alt_text": "Two partners discussing documents with a mediator",
       "sort_order": 3,
@@ -154,11 +154,11 @@
       "description": "Before marriage, talk through expectations about money, family and the life you want to build together.",
       "pills": [
         "Pre-Marital Alignment Framework",
-        "Partner Compatibility Analysis",
+        "Compatibility Assessment for Couples",
         "Joint Values & Life Planning"
       ],
       "cta_label": "Book Pre-Marital Guidance ↗",
-      "cta_url": "book-appoinment.htm?service=premarital",
+      "cta_url": "book-appointment?service=premarital",
       "secondary_cta_label": "Explore Care Options →",
       "secondary_cta_url": "#services",
       "image_path": "image/hero-premarital.webp",
@@ -262,21 +262,21 @@
       "author_name": "SPOUZY Clinical Advisory"
     },
     {
-      "title": "Gen Z Kama Sutra",
-      "slug": "gen-z-kama-sutra",
-      "excerpt": "A contemporary, consent-first interpretation of traditional intimacy literature for modern young adults.",
+      "title": "Gen Z Relationship Guide",
+      "slug": "gen-z-relationship-guide",
+      "excerpt": "A consent-first guide to healthy relationships for young people aged 18 and over.",
       "body_html": "<p>A modern, educational perspective focusing on mutual respect, healthy emotional boundaries, and open communication around personal intimacy.</p>",
       "category_slug": "intimacy-guides",
-      "cover_image": "image/menu/gen-z-kama-sutra.webp",
+      "cover_image": "image/menu/gen-z-relationship-guide.webp",
       "author_name": "SPOUZY Editorial"
     },
     {
-      "title": "Corporate Kamasutra",
-      "slug": "corporate-kamasutra",
+      "title": "Working Couples Guide",
+      "slug": "working-couples-guide",
       "excerpt": "Harmonizing demanding executive careers with personal relationship well-being and stress resilience.",
       "body_html": "<p>Strategies for high-performing professionals to protect personal emotional investments while leading complex professional portfolios.</p>",
       "category_slug": "workplace",
-      "cover_image": "image/menu/corporate-kamasutra.webp",
+      "cover_image": "image/menu/working-couples-guide.webp",
       "author_name": "Neilesh Jethmal"
     }
   ],
@@ -290,7 +290,7 @@
     {
       "category": "Services",
       "question": "Which resources are free to use?",
-      "answer_html": "The student guide, ex-servicemen family guide, Do’s and Don’ts, blog, Gen Z Kama Sutra and homepage self-assessment are available to read or use without booking.",
+      "answer_html": "The student guide, ex-servicemen family guide, Do’s and Don’ts, blog, Gen Z Relationship Guide and homepage self-assessment are available to read or use without booking.",
       "sort_order": 2
     },
     {
@@ -302,13 +302,13 @@
     {
       "category": "Confidentiality",
       "question": "Is our session strictly confidential?",
-      "answer_html": "Yes, absolutely. All sessions adhere to strict clinical confidentiality and legal privilege under our Confidentiality Pledge and Privacy Policy. Records are never disclosed to third parties.",
+      "answer_html": "Yes. All sessions are strictly confidential, within the law, under our Privacy Policy. We do not share records with third parties without your consent.",
       "sort_order": 4
     },
     {
       "category": "Appointments",
       "question": "Can I attend a relationship consultation alone if my partner isn't ready?",
-      "answer_html": "Yes. Over 40% of our clients begin with individual sessions to gain emotional clarity, process their own feelings, and learn practical strategies before introducing their partner when the time is right.",
+      "answer_html": "Yes. Many of our clients begin with individual sessions to gain emotional clarity, process their own feelings, and learn practical strategies before introducing their partner when the time is right.",
       "sort_order": 5
     },
     {
@@ -320,13 +320,13 @@
     {
       "category": "Practitioners",
       "question": "What qualifications do your doctors and counsellors hold?",
-      "answer_html": "Every specialist in the SPOUZY network is a certified medical practitioner (MD/MBBS), licensed clinical psychologist, or accredited family dispute mediator vetted under Problem Solver Group’s credentialing committee.",
+      "answer_html": "Our doctors are registered medical practitioners (MBBS/MD), and their registration numbers are shared at booking. Our counsellors hold recognised qualifications in psychology or counselling, and our mediators are trained in family mediation. Every professional is checked by Problem Solver Group before joining.",
       "sort_order": 7
     }
   ],
   "services": [
     {
-      "name": "Couples & Marital Therapy",
+      "name": "Couples & Marriage Counselling",
       "slug": "couples-therapy",
       "description": "De-escalation, conflict resolution, rebuilding trust, and communication alignment for married or committed couples.",
       "duration_options": [
@@ -360,9 +360,9 @@
       "sort_order": 2
     },
     {
-      "name": "Intimacy & Sexual Health MD Consultation",
+      "name": "Intimate Health Doctor Consultation",
       "slug": "intimacy-clinic",
-      "description": "Confidential clinical evaluation by licensed medical specialists in andrology, endocrinology, and sexual wellness.",
+      "description": "Confidential evaluation by registered doctors in andrology and endocrinology, for intimate and hormonal health concerns.",
       "duration_options": [
         30,
         60
@@ -412,30 +412,30 @@
   "practitioners": [
     {
       "name": "Dr Anbezhil Subbarayan",
-      "title": "Pediatric & Adult Endocrinologist • Intimate Hormonal Health",
+      "title": "Endocrinologist • Hormonal Health",
       "role_type": "doctor",
       "qualifications": "MBBS, MD (Endocrinology) • 13+ Years Experience",
-      "bio": "Specializing in hormonal balance, adult metabolic health, and intimate vitality consultations.",
+      "bio": "Specializing in hormonal balance, adult metabolic health, and intimate health consultations.",
       "photo_url": "image/d1.png",
       "email": "dr.anbezhil@spouzy.com",
       "phone": "+918591945055"
     },
     {
       "name": "Dr Radhika Sen",
-      "title": "Senior Clinical Psychologist • Couples & Marriage Therapy",
+      "title": "Senior Clinical Psychologist • Couples & Marriage Counselling",
       "role_type": "counsellor",
       "qualifications": "M.Phil Clinical Psychology, Ph.D • 16+ Years Experience",
-      "bio": "Leading couples therapy specialist helping couples break repetitive conflict cycles and re-establish deep mutual trust.",
+      "bio": "Couples counselling specialist helping couples break repeated conflict cycles and rebuild trust.",
       "photo_url": "image/doctors.png",
       "email": "dr.radhika@spouzy.com",
       "phone": "+918591945055"
     },
     {
-      "name": "Adv. Neilesh Jethmal",
+      "name": "Neilesh Jethmal",
       "title": "Chief Family Dispute Mediator • Founder Problem Solver Group",
       "role_type": "mediator",
       "qualifications": "LL.B, Senior ADR Fellow • Founder (Est. 2004)",
-      "bio": "Pioneer of non-adversarial marital dispute mediation in India with over two decades of successful confidential resolutions.",
+      "bio": "Family mediator focused on non-adversarial, confidential resolution of marital disputes.",
       "photo_url": "image/about.jpg",
       "email": "neilesh@spouzy.com",
       "phone": "+918591945055"
@@ -534,7 +534,7 @@
   "siteSettings": [
     {
       "setting_key": "announcement_text",
-      "setting_value": "Fully Confidential and all under one roof care by India’s first and only specialist lab of its kind since 2004.",
+      "setting_value": "Confidential counselling, doctor consultations and mediation, all under one roof since 2004.",
       "category": "branding",
       "description": "Top marquee announcement text on public pages",
       "is_public": true
@@ -636,7 +636,7 @@
       "section_key": "services",
       "section_name": "Our Range of Services",
       "headline": "Specialized Care for",
-      "subheadline": "From emotional bonding to physical intimacy and dispute resolution, our accredited multidisciplinary experts provide private, empathetic solutions.",
+      "subheadline": "From communication and intimate health to dispute resolution, our team of doctors, counsellors and mediators offers private, empathetic support.",
       "body_text": null,
       "content_json": {
         "kicker": "Clinical Spectrum • Problem Solver Group",
@@ -647,13 +647,13 @@
     },
     {
       "section_key": "testimonials",
-      "section_name": "Client Testimonials",
-      "headline": "Words from Those Who Found",
-      "subheadline": "Read how our confidential counselling and clinical guidance helped couples and individuals navigate their most critical moments.",
+      "section_name": "Client Stories",
+      "headline": "In Our",
+      "subheadline": "Read what clients shared about their counselling and mediation sessions with SPOUZY.",
       "body_text": null,
       "content_json": {
-        "kicker": "Real Transformations",
-        "emphasis": "Their Way Back"
+        "kicker": "Client Stories",
+        "emphasis": "Clients’ Words"
       },
       "is_visible": true,
       "sort_order": 2
@@ -772,7 +772,7 @@
         "premarital",
         "intimacy-clinic"
       ],
-      "badge": "Best value",
+      "badge": "Most complete",
       "is_active": true,
       "sort_order": 4
     }

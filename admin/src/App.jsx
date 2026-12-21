@@ -21,6 +21,8 @@ import ChatsPage from './pages/ChatsPage';
 import GuidePage from './pages/GuidePage';
 import NotificationsPage from './pages/NotificationsPage';
 import VerificationsPage from './pages/VerificationsPage';
+import EventsPage from './pages/EventsPage';
+import SecureChatPage from './pages/SecureChatPage';
 
 function ProtectedRoute({ children }) {
   const { user, loading } = useAuth();
@@ -94,6 +96,16 @@ export default function App() {
               <Route path="shop" element={
                 <PermissionRoute required={['orders:view', 'packages:view', 'offers:view']} moduleName="Packages &amp; Orders">
                   <ShopPage />
+                </PermissionRoute>
+              } />
+              <Route path="events" element={
+                <PermissionRoute required={['events:view']} moduleName="Webinars &amp; Trainings">
+                  <EventsPage />
+                </PermissionRoute>
+              } />
+              <Route path="secure-chat" element={
+                <PermissionRoute required="securechat:manage" moduleName="SPOUZY Secure Chat">
+                  <SecureChatPage />
                 </PermissionRoute>
               } />
               <Route path="verifications" element={

@@ -4,6 +4,7 @@
  *   password_change  a logged-in customer changes the password
  *   password_reset   "Forgot password": set a new password with a code sent to the account email
  *   login            log in with a code sent to the account email instead of the password
+ *   team_signup      a SPOUZY team member asks for Secure Chat team access with the company email
  *
  * Safety: only an HMAC of the code is stored, a code works once, for 10 minutes, with at most
  * 5 wrong tries; resending waits 45 seconds; at most 8 codes per email address per hour.
@@ -16,7 +17,7 @@ const { encryptSecret, decryptSecret } = require('../config/security');
 const config = require('../config/environment');
 const mailService = require('./mail.service');
 
-const PURPOSES = ['signup', 'password_change', 'password_reset', 'login'];
+const PURPOSES = ['signup', 'password_change', 'password_reset', 'login', 'team_signup'];
 const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 const RESEND_SECONDS = 45;
@@ -73,7 +74,7 @@ async function sendCode(row, code, name) {
     await mailService.send({ to: row.email, ...mail });
   } catch (err) {
     console.error(`[otp] could not send the ${row.purpose} code to ${maskEmail(row.email)}:`, err.message);
-    throw fail('We could not send the code to your email right now. Please try again in a few minutes, or contact us on WhatsApp.', 503, null, 'MAIL_FAILED');
+    throw fail('We could not send the code to your email right now. Please try again in a few minutes, or call us on +91 85919 45055.', 503, null, 'MAIL_FAILED');
   }
 }
 

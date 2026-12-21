@@ -23,7 +23,8 @@ const TYPES = {
   visitor_question: { category: 'website', permission: 'moderation:view', level: 'info' },
   visitor_story: { category: 'website', permission: 'moderation:view', level: 'info' },
   id_verification: { category: 'orders', permission: 'verifications:view', level: 'warning' },
-  esm_reminder: { category: 'orders', permission: 'verifications:view', level: 'info' }
+  esm_reminder: { category: 'orders', permission: 'verifications:view', level: 'info' },
+  securechat_team_request: { category: 'applications', permission: 'securechat:manage', level: 'warning' }
 };
 const CATEGORIES = ['payments', 'orders', 'bookings', 'enquiries', 'applications', 'website'];
 const PERMISSIONS = Array.from(new Set(Object.values(TYPES).map(t => t.permission)));

@@ -51,6 +51,17 @@ async function startServer() {
       await require('./jobs/esmReminder.job').raiseEsmReminders();
     }, { timezone: 'Asia/Kolkata' });
 
+    // SPOUZY Secure Chat: email the team when a client waits without a reply (every 2 minutes)
+    // and remove photos/videos that were never saved or viewed after the set days (every hour)
+    cron.schedule('*/2 * * * *', async () => {
+      await require('./services/securechat/chat').sendWaitingAlerts();
+    });
+    cron.schedule('17 * * * *', async () => {
+      await require('./services/securechat/chat').cleanupMedia();
+    });
+    // SPOUZY Secure Chat: kind waiting messages (checked every 15 seconds)
+    setInterval(() => { require('./services/securechat/chat').waitingTick().catch(() => {}); }, 15000).unref();
+
     // Every night: remove old email verification codes
     cron.schedule('20 3 * * *', async () => {
       await require('./services/otp.service').cleanup();

@@ -14,11 +14,14 @@
     "admin:create": "node src/scripts/admin-create.js",
     "seed:dev-users": "node src/scripts/dev-users-seed.js",
     "dev-users:reset": "node src/scripts/dev-users-seed.js --reset",
+    "seed:demo-events": "node src/scripts/seed-demo-events.js",
+    "demo-events:reset": "node src/scripts/seed-demo-events.js --reset",
     "content:check": "node src/scripts/content-check.js",
     "content:clean-test-data": "node src/scripts/content-check.js --remove-test-data",
     "test": "node tests/run-all-tests.js",
     "test:email": "node tests/test-email-codes.js",
-    "test:tracking": "node tests/test-tracking.js"
+    "test:tracking": "node tests/test-tracking.js",
+    "test:securechat": "node tests/test-secure-chat.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

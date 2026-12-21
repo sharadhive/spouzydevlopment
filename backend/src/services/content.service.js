@@ -24,6 +24,7 @@ const EDITABLE_SETTINGS = {
   booking_requires_account: { category: 'booking', description: 'Customers must log in or create an account to book appointments' },
   chat_enabled: { category: 'chat', description: 'Show the chat assistant on the website' },
   chat_idle_seconds: { category: 'chat', description: 'End a chat after this many seconds without a reply' },
+  events_popup_enabled: { category: 'events', description: 'Show the right-side event announcement popup for eligible upcoming webinars and trainings' },
   cursor_normal_path: { category: 'cursor', description: 'Normal cursor PNG asset relative path' },
   cursor_normal_hotspot_x: { category: 'cursor', description: 'Click hotspot X coordinate for normal cursor' },
   cursor_normal_hotspot_y: { category: 'cursor', description: 'Click hotspot Y coordinate for normal cursor' },
@@ -222,10 +223,16 @@ class ContentService {
   }
 
   async getBlogBySlug(slug) {
-    const article = await BlogArticle.findOne({
-      where: { slug, is_published: true },
+    const find = s => BlogArticle.findOne({
+      where: { slug: s, is_published: true },
       include: [{ model: BlogCategory, as: 'category' }]
     });
+    let article = await find(slug);
+    // articles renamed in Nov 2026 keep working at their old address
+    if (!article) {
+      const { RENAMED_BLOG_SLUGS } = require('../config/wording-updates');
+      if (RENAMED_BLOG_SLUGS[slug]) article = await find(RENAMED_BLOG_SLUGS[slug]);
+    }
     if (!article) throw new Error('Blog article not found');
     await article.increment('view_count');
     return article;

@@ -5,13 +5,13 @@
  * Keep the keys stable: they are stored in the database and in uploaded Excel files.
  */
 const SERVICE_PAGES = [
-  { key: 'pre-marriage', label: 'Pre-Marriage', file: 'pre-marriage.htm' },
-  { key: 'post-marriage', label: 'Post-Marriage', file: 'post-marriage.htm' },
-  { key: 'relationships', label: 'Relationship Guidance', file: 'relationships.htm' },
-  { key: 'intimate-health', label: 'Intimate Health Care', file: 'intimate-health.htm' },
-  { key: 'intimate-aesthetics', label: 'Intimate Aesthetics Treatment', file: 'intimate-aesthetics-treatment.htm' },
-  { key: 'divorce-mediation', label: 'Divorce Mediation', file: 'divorce-mediation.htm' },
-  { key: 'harassment-support', label: 'Prevent Sexual Violence', file: 'harassment-support.htm' }
+  { key: 'pre-marriage', label: 'Pre-Marriage', file: 'pre-marriage-counselling' },
+  { key: 'post-marriage', label: 'Post-Marriage', file: 'marriage-counselling' },
+  { key: 'relationships', label: 'Relationship Guidance', file: 'relationship-counselling' },
+  { key: 'intimate-health', label: 'Intimate Health Care', file: 'intimate-health-care' },
+  { key: 'intimate-aesthetics', label: 'Women’s & Men’s Health Clinic', file: 'womens-mens-health-clinic' },
+  { key: 'divorce-mediation', label: 'Divorce Mediation', file: 'divorce-mediation' },
+  { key: 'harassment-support', label: 'Harassment Support (PoSH)', file: 'posh-harassment-support' }
 ];
 
 const STORY_SERVICES = [...SERVICE_PAGES.map(p => ({ key: p.key, label: p.label })), { key: 'other', label: 'Other / general consultation' }];
@@ -22,7 +22,7 @@ function simplify(t) {
   return String(t || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-/** Accepts a key, a label or a file name ("Pre-Marriage", "pre marriage", "pre-marriage.htm") */
+/** Accepts a key, a label or a file name ("Pre-Marriage", "pre marriage", "pre-marriage-counselling") */
 function findPage(value) {
   const v = simplify(String(value || '').replace(/\.html?$/i, ''));
   if (!v) return null;
@@ -30,8 +30,8 @@ function findPage(value) {
     // a few natural spellings
     (p.key === 'relationships' && /^relationship( guidance| counselling)?$/.test(v)) ||
     (p.key === 'intimate-health' && /^intimate health( care)?$/.test(v)) ||
-    (p.key === 'intimate-aesthetics' && /^(intimate )?aesthetics?( treatment)?$/.test(v)) ||
-    (p.key === 'harassment-support' && /^(prevent sexual violence|harassment support|sexual violence)$/.test(v))) || null;
+    (p.key === 'intimate-aesthetics' && /^((intimate )?aesthetics?( treatment)?|intimate aesthetics treatment|women s and men s health( clinic)?|womens mens health clinic|health clinic|breast and genital clinic)$/.test(v)) ||
+    (p.key === 'harassment-support' && /^(prevent sexual violence|harassment support( posh)?|posh support|sexual violence)$/.test(v))) || null;
 }
 
 module.exports = { SERVICE_PAGES, STORY_SERVICES, PAGE_KEYS, findPage };

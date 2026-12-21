@@ -201,6 +201,44 @@ to the links in your ads, posts and emails (Google Ads and Meta add their own cl
 
 ---
 
+## 8c. Search engines (SEO): addresses, sitemap and robots
+
+- Page addresses have no `.htm`: `https://your-domain.com/marriage-counselling`, `/pre-marriage-counselling`,
+  `/book-appointment`, `/contact` and so on. Every old address (`post-marriage.htm`, `book-appoinment.htm?service=premarital`,
+  `contactus.htm#grievance` …) sends visitors and Google to the new one with a permanent (301) redirect; the
+  `?service=` part and `#section` are kept. The list of renamed pages is in `backend/src/config/moved-pages.js`.
+- `https://your-domain.com/sitemap.xml` and `/robots.txt` are made by the app. Every page has its own title,
+  description, canonical address, share image (`website/image/og-spouzy.jpg`) and structured data for Google.
+- The main address is `https://spouzy.com`. Pages say so in their canonical tag, and only on spouzy.com (and
+  www.spouzy.com) do `robots.txt` and the pages allow search engines. Any other address, such as a test copy,
+  is kept out of Google automatically. If the main address ever changes, set `SEO_SITE_URL=https://new-address`
+  in `backend/.env` and update the canonical tags.
+- After each update run `npm run db:migrate`. Migrations 15–17 update links and wording that were already saved
+  in the admin (banners, tips, FAQs, blog, packages, offers).
+- Rebuild the admin (step 1) after this update, so its page picker shows the new addresses.
+- After going live: add the site in Google Search Console and Bing Webmaster Tools and submit
+  `https://spouzy.com/sitemap.xml`. ChatGPT Search uses Bing's index.
+
+---
+
+## 8d. SPOUZY Secure Chat (own chat, replaces WhatsApp on the website)
+
+- Clients chat at `https://your-domain.com/secure-chat` (also the round chat button on every page). The team app is
+  `https://your-domain.com/team-chat`. Both can be installed on a phone or computer (browser menu → Install app;
+  iPhone: Safari → Share → Add to Home Screen).
+- After uploading this update run `npm run db:migrate` (migration 19 adds the Secure Chat tables and the
+  "Secure Chat Counsellor" role), rebuild the admin (`npm run build:admin`) and restart the app. No new npm package.
+- Team members open `/team-chat` → **Request team access** with a company email (default: `@spouzy.com`). An
+  administrator approves them in **Admin → Secure Chat**. Settings there: allowed email domains, team hours,
+  waiting-client email alert (needs the Mail Driver) and how long unopened photos stay on the server.
+- Messages are stored encrypted with a key derived from `ENCRYPTION_KEY`. **Never change `ENCRYPTION_KEY` after
+  going live**, or old chats cannot be opened. Photos and videos are encrypted files in `backend/storage/secure-chat`
+  (outside `public_html`); include `backend/storage/` in backups.
+- Notifications ("New message") use the browsers' standard Web Push; the key pair is created automatically. The
+  server must be able to make outgoing HTTPS requests (normal on cPanel). iPhone shows notifications only from the
+  installed app (iOS 16.4 or newer).
+- Live updates use ordinary HTTPS requests that wait up to 25 seconds, so no WebSocket support is needed.
+
 ## 9. HTTPS and `.htaccess`
 
 Turn on AutoSSL in cPanel. cPanel writes the Passenger lines into `.htaccess` itself; you can add the
@@ -230,6 +268,6 @@ Options -Indexes
 5. Book a **free** consultation (dates start two months ahead) and a **paid** one (from today); both appear
    under Appointments with the right type and payment status.
 6. Upload a banner photo in Admin → Website Content → Hero Banners and check the homepage.
-7. Create a customer account on `create-account.htm`, add a package on `packages.htm`, and check the cart shows
+7. Create a customer account on `/create-account`, add a package on `/packages`, and check the cart shows
    "Online payment coming soon" (until the payment driver is on) and the order list in Admin → Packages & Orders.
 8. Back up the database and `backend/storage/uploads/` regularly (cPanel → Backup).

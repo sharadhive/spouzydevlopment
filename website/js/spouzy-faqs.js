@@ -1,8 +1,8 @@
 /**
  * SPOUZY FAQs on the website (loaded by spouzy-content.js where needed)
- *   - faq.htm:            topics -> the topic's questions -> the answer opens in a popup, one at a time
+ *   - faq:            topics -> the topic's questions -> the answer opens in a popup, one at a time
  *                         (answers are loaded one by one; the FAQ area cannot be selected or copied)
- *   - index.htm:          the homepage questions chosen in the admin ([data-faq-list="home"])
+ *   - /:          the homepage questions chosen in the admin ([data-faq-list="home"])
  *   - What We Do pages:   the questions ticked for that page ([data-faq-page="pre-marriage"] …)
  * The questions already in the HTML stay as the fallback when the server cannot be reached.
  */
@@ -15,9 +15,9 @@
     { key: 'post-marriage', label: 'Post-Marriage' },
     { key: 'relationships', label: 'Relationship Guidance' },
     { key: 'intimate-health', label: 'Intimate Health Care' },
-    { key: 'intimate-aesthetics', label: 'Intimate Aesthetics' },
+    { key: 'intimate-aesthetics', label: 'Women’s & Men’s Health' },
     { key: 'divorce-mediation', label: 'Divorce Mediation' },
-    { key: 'harassment-support', label: 'Prevent Sexual Violence' }
+    { key: 'harassment-support', label: 'Harassment Support (PoSH)' }
   ];
 
   function getJson(path) {
@@ -41,7 +41,7 @@
     return '<details class="sp-faq-item" id="faq-' + f.id + '"' + (opts.open ? ' open' : '') + '>' +
       '<summary><span class="sp-faq-q">' + esc(f.question) + '</span><span class="sp-faq-toggle" aria-hidden="true"></span></summary>' +
       '<div class="sp-faq-answer">' + (f.answer_html || '') +
-      (opts.share ? '<a class="sp-faq-link" href="faq.htm#faq-' + f.id + '" data-copy-faq="' + f.id + '">Link to this answer</a>' : '') +
+      (opts.share ? '<a class="sp-faq-link" href="faq#faq-' + f.id + '" data-copy-faq="' + f.id + '">Link to this answer</a>' : '') +
       '</div></details>';
   }
 
@@ -105,7 +105,7 @@
           '<div class="sp-faqx-list-head"><h3></h3><span></span></div>' +
           '<ol class="sp-faqx-list"></ol>' +
           '<div class="sp-faq-more-wrap"><button type="button" class="sp-faq-more"></button></div>' +
-          '<div class="sp-faq-none" hidden><p>No question matches yet.</p><p>Ask our team below — your question is confidential — or <a href="book-appoinment.htm?type=free">book a free consultation</a>.</p></div>' +
+          '<div class="sp-faq-none" hidden><p>No question matches yet.</p><p>Ask our team below — your question is confidential — or <a href="book-appointment?type=free">book a free consultation</a>.</p></div>' +
         '</div>' +
         '<div class="sp-faqx-popcol">' +
           '<div class="sp-faqx-placeholder"><i class="fa fa-comment-o" aria-hidden="true"></i><p>Tap a question to read its answer here.</p></div>' +
@@ -215,7 +215,7 @@
         '<h4 id="spFaqxPopQ">' + esc(f.question) + '</h4>' +
         '<div class="sp-faqx-answer">' + (a ? a.answer_html : failed ? '<p class="sp-faqx-err">' + esc(failed) + '</p>' : '<p class="sp-faqx-loading"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Loading the answer…</p>') + '</div>' +
         '<div class="sp-faqx-pop-foot">' +
-          '<a class="sp-faqx-cta" href="book-appoinment.htm?type=free">Talk to a specialist ↗</a>' +
+          '<a class="sp-faqx-cta" href="book-appointment?type=free">Talk to a specialist ↗</a>' +
           '<span class="sp-faqx-nav">' +
             '<button type="button" data-go="' + (nb.prev ? nb.prev.id : '') + '"' + (nb.prev ? '' : ' disabled') + ' aria-label="Previous question"><i class="fa fa-angle-left" aria-hidden="true"></i></button>' +
             '<button type="button" data-go="' + (nb.next ? nb.next.id : '') + '"' + (nb.next ? '' : ' disabled') + ' aria-label="Next question"><i class="fa fa-angle-right" aria-hidden="true"></i></button>' +
@@ -363,7 +363,7 @@
     const section = box.closest('section');
     if (!faqs.length) { if (section) section.style.display = 'none'; return; }
     box.innerHTML = faqs.map(f => item(f)).join('') +
-      '<p class="sp-home-faq-more"><a href="faq.htm#spFaqSection">More questions and answers ↗</a></p>';
+      '<p class="sp-home-faq-more"><a href="faq#spFaqSection">More questions and answers ↗</a></p>';
     box.classList.add('sp-home-faqs');
   }
 

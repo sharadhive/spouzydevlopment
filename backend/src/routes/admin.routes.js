@@ -30,6 +30,7 @@ const {
   MediaAsset,
   Service,
   PaymentOrder,
+  TrainingEvent,
   sequelize
 } = require('../models');
 const { todayIST, istDayStartUtc, addDays } = require('../config/time');
@@ -346,7 +347,7 @@ router.get('/dashboard/analytics', async (req, res, next) => {
 });
 
 // Content Summary Dashboard - dedicated for Content Editors and Admin
-router.get('/dashboard/content-summary', requirePermission(['content:view', 'blogs:view', 'moderation:view', 'media:view', 'settings:content']), async (req, res, next) => {
+router.get('/dashboard/content-summary', requirePermission(['content:view', 'blogs:view', 'moderation:view', 'media:view', 'settings:content', 'events:view']), async (req, res, next) => {
   try {
     const user = req.user;
     const canContent = hasPermission(user, 'content:view');
@@ -354,6 +355,7 @@ router.get('/dashboard/content-summary', requirePermission(['content:view', 'blo
     const canModeration = hasPermission(user, 'moderation:view');
     const canMedia = hasPermission(user, 'media:view');
     const canSettings = hasPermission(user, 'settings:content');
+    const canEvents = hasPermission(user, 'events:view');
 
     const summary = {};
 
@@ -407,6 +409,16 @@ router.get('/dashboard/content-summary', requirePermission(['content:view', 'blo
         } catch (_) {}
       }
       summary.socialLinks = { total: socialCount };
+    }
+
+    if (canEvents) {
+      const now = new Date();
+      const [eventsTotal, eventsPublished, eventsUpcoming] = await Promise.all([
+        TrainingEvent.count({ where: { status: { [Op.ne]: 'archived' } } }),
+        TrainingEvent.count({ where: { status: 'published', is_hidden: false } }),
+        TrainingEvent.count({ where: { status: 'published', is_hidden: false, end_at: { [Op.gte]: now } } })
+      ]);
+      summary.events = { total: eventsTotal, published: eventsPublished, upcoming: eventsUpcoming };
     }
 
     res.json({
@@ -1563,6 +1575,126 @@ router.delete('/offers/:id', requirePermission('offers:edit'), async (req, res) 
     const result = await offerService.remove(req.params.id);
     await auditService.log({ userId: req.user.id, action: 'OFFER_DELETE', entityType: 'Offer', entityId: req.params.id, req });
     require('../services/chat.service').invalidate();
+    res.json({ success: true, data: result });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// Webinars & Trainings (events module)
+const eventService = require('../services/event.service');
+const { invalidateSitemapCache } = require('../middlewares/seo.middleware');
+
+router.get('/events', requirePermission('events:view'), async (req, res, next) => {
+  try {
+    const events = await eventService.listAdmin(req.query || {});
+    res.json({ success: true, data: events });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/events/:id', requirePermission('events:view'), async (req, res, next) => {
+  try {
+    const event = await eventService.getAdminById(req.params.id);
+    if (!event) return res.status(404).json({ success: false, message: 'Event not found.' });
+    res.json({ success: true, data: event });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/events', requirePermission('events:create'), async (req, res) => {
+  try {
+    const canPublish = hasPermission(req.user, 'events:publish');
+    const created = await eventService.save(req.body || {}, null, { userId: req.user.id, canPublish });
+    await auditService.log({ userId: req.user.id, action: 'EVENT_CREATE', entityType: 'TrainingEvent', entityId: String(created.id), newValues: req.body, req });
+    invalidateSitemapCache();
+    res.status(201).json({ success: true, data: created });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.put('/events/:id', requirePermission('events:edit'), async (req, res) => {
+  try {
+    const canPublish = hasPermission(req.user, 'events:publish');
+    const updated = await eventService.save(req.body || {}, req.params.id, { userId: req.user.id, canPublish });
+    await auditService.log({ userId: req.user.id, action: 'EVENT_UPDATE', entityType: 'TrainingEvent', entityId: String(req.params.id), newValues: req.body, req });
+    invalidateSitemapCache();
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.patch('/events/:id/publish', requirePermission('events:publish'), async (req, res) => {
+  try {
+    const nextStatus = req.body && req.body.publish === false ? 'draft' : 'published';
+    const updated = await eventService.setStatus(req.params.id, nextStatus, { userId: req.user.id });
+    await auditService.log({ userId: req.user.id, action: nextStatus === 'published' ? 'EVENT_PUBLISH' : 'EVENT_UNPUBLISH', entityType: 'TrainingEvent', entityId: String(req.params.id), newValues: { status: nextStatus }, req });
+    invalidateSitemapCache();
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.patch('/events/:id/cancel', requirePermission('events:publish'), async (req, res) => {
+  try {
+    const cancel = !(req.body && req.body.cancel === false);
+    const nextStatus = cancel ? 'cancelled' : (req.body && req.body.restore_status === 'draft' ? 'draft' : 'published');
+    const updated = await eventService.setStatus(req.params.id, nextStatus, { userId: req.user.id });
+    await auditService.log({ userId: req.user.id, action: cancel ? 'EVENT_CANCEL' : 'EVENT_UNCANCEL', entityType: 'TrainingEvent', entityId: String(req.params.id), newValues: { status: nextStatus }, req });
+    invalidateSitemapCache();
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.patch('/events/:id/archive', requirePermission('events:edit'), async (req, res) => {
+  try {
+    const archive = !(req.body && req.body.archive === false);
+    const nextStatus = archive ? 'archived' : 'draft';
+    const updated = await eventService.setStatus(req.params.id, nextStatus, { userId: req.user.id });
+    await auditService.log({ userId: req.user.id, action: archive ? 'EVENT_ARCHIVE' : 'EVENT_RESTORE_ARCHIVE', entityType: 'TrainingEvent', entityId: String(req.params.id), newValues: { status: nextStatus }, req });
+    invalidateSitemapCache();
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.patch('/events/:id/hide', requirePermission('events:edit'), async (req, res) => {
+  try {
+    const hidden = !(req.body && req.body.hidden === false);
+    const updated = await eventService.setHidden(req.params.id, hidden, { userId: req.user.id });
+    await auditService.log({ userId: req.user.id, action: hidden ? 'EVENT_HIDE' : 'EVENT_UNHIDE', entityType: 'TrainingEvent', entityId: String(req.params.id), newValues: { is_hidden: hidden }, req });
+    invalidateSitemapCache();
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.patch('/events/:id/popup', requirePermission('events:edit'), async (req, res) => {
+  try {
+    const enable = Boolean(req.body && req.body.popup_enabled);
+    const updated = await eventService.setPopup(req.params.id, enable, { userId: req.user.id });
+    await auditService.log({ userId: req.user.id, action: 'EVENT_POPUP_TOGGLE', entityType: 'TrainingEvent', entityId: String(req.params.id), newValues: { popup_enabled: enable }, req });
+    invalidateSitemapCache();
+    res.json({ success: true, data: updated });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.delete('/events/:id', requirePermission('events:delete'), async (req, res) => {
+  try {
+    const result = await eventService.remove(req.params.id);
+    await auditService.log({ userId: req.user.id, action: 'EVENT_DELETE', entityType: 'TrainingEvent', entityId: String(req.params.id), req });
+    invalidateSitemapCache();
     res.json({ success: true, data: result });
   } catch (err) {
     sendError(res, err);

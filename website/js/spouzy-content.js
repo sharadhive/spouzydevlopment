@@ -1,12 +1,12 @@
 /**
  * SPOUZY Website Content Loader
  * Applies what staff edit in the admin panel to the public pages:
- *   - announcement bar, phone, WhatsApp and email links, cursors   (all pages)
+ *   - announcement bar, phone and email links, cursors   (all pages)
  *   - footer social profile links                                    (all pages)
- *   - hero banners and homepage section headings                     (index.htm)
+ *   - hero banners and homepage section headings                     (/)
  *   - loads js/spouzy-faqs.js (FAQ page, homepage questions, What We Do pages)
  *     and js/spouzy-stories.js (client stories: homepage, testimonials page, My account)
- *   - career openings                                                (careers.htm)
+ *   - career openings                                                (careers)
  *
  * The HTML already on each page is the fallback: if the API is unreachable or a value
  * is empty, nothing is changed. Exposes window.SpouzySiteSettings for other scripts.
@@ -129,112 +129,10 @@
     });
   }
 
-  // ---------------------------------------------------------------------------
-  // Homepage: hero banners (updates the existing slides in place)
-  // ---------------------------------------------------------------------------
-  function applyHeroBanners(banners) {
-    const container = document.querySelector('.sp-hero-banner-slides');
-    let slides = Array.from(document.querySelectorAll('.sp-hero-banner-slides .sp-hero-banner-slide'));
-    if (!container || !slides.length || !Array.isArray(banners) || !banners.length) return;
-    // Match the number of slides to the published banners: copy the last slide for extra
-    // banners, hide built-in slides that have no banner.
-    const MAX_SLIDES = 8;
-    banners = banners.slice(0, MAX_SLIDES);
-    while (slides.length < banners.length) {
-      const copy = slides[slides.length - 1].cloneNode(true);
-      copy.classList.remove('is-active');
-      copy.setAttribute('data-slide', String(slides.length));
-      copy.querySelectorAll('h1').forEach(h1 => {
-        const h2 = document.createElement('h2');
-        h2.className = h1.className;
-        h2.innerHTML = h1.innerHTML;
-        h1.replaceWith(h2);
-      });
-      container.appendChild(copy);
-      slides.push(copy);
-    }
-    slides.forEach((slide, i) => {
-      if (i < banners.length) slide.removeAttribute('hidden');
-      else { slide.setAttribute('hidden', ''); slide.classList.remove('is-active'); }
-    });
-    if (!slides.slice(0, banners.length).some(s => s.classList.contains('is-active'))) slides[0].classList.add('is-active');
-    const total = String(banners.length).padStart(2, '0');
-    banners.forEach((b, i) => {
-      const slide = slides[i];
-      const num = String(i + 1).padStart(2, '0');
-      const img = slide.querySelector('img.sp-banner-bg-img');
-      const useMobile = b.mobile_image_path && window.matchMedia && window.matchMedia('(max-width: 767px)').matches;
-      const chosen = useMobile ? b.mobile_image_path : b.image_path;
-      if (img && chosen) {
-        const src = /^(https?:)?\//.test(chosen) ? chosen : chosen.replace(/^\.?\//, '');
-        // Keep the slide's built-in photo as a fallback: a missing file never shows a broken image
-        if (!img.dataset.fallbackSrc) img.dataset.fallbackSrc = img.getAttribute('src') || '';
-        if (!img.dataset.fallbackBound) {
-          img.dataset.fallbackBound = '1';
-          img.addEventListener('error', () => {
-            const fb = img.dataset.fallbackSrc;
-            if (fb && img.getAttribute('src') !== fb) img.setAttribute('src', fb);
-          });
-        }
-        if (img.getAttribute('src') !== src) img.setAttribute('src', src);
-        if (b.alt_text) img.alt = b.alt_text;
-      }
-      const tag = slide.querySelector('.sp-banner-eyebrow-tag');
-      if (tag && b.tag_eyebrow) tag.textContent = num + ' / ' + total + ' • ' + b.tag_eyebrow.replace(/^\d+\s*\/\s*\d+\s*•\s*/, '');
-      const sub = slide.querySelector('.sp-banner-eyebrow-sub');
-      if (sub && b.category_sub) sub.innerHTML = '<span class="sp-pulse-dot"></span> ' + esc(b.category_sub);
-      const h = slide.querySelector('.sp-banner-headline');
-      if (h && b.headline) {
-        h.innerHTML = esc(b.headline) + (b.headline_emphasis ? '<br><em class="sp-text-shimmer">' + esc(b.headline_emphasis) + '</em>' : '');
-      }
-      const desc = slide.querySelector('.sp-banner-desc');
-      if (desc && b.description) desc.textContent = b.description;
-      const pillsWrap = slide.querySelector('.sp-banner-pills');
-      let pills = b.pills;
-      if (typeof pills === 'string') { try { pills = JSON.parse(pills); } catch (e) { pills = []; } }
-      if (pillsWrap && Array.isArray(pills)) {
-        pillsWrap.innerHTML = pills.map(p => '<span class="sp-banner-pill-item">• ' + esc(p) + '</span>').join('');
-        pillsWrap.style.display = pills.length ? '' : 'none';
-      }
-      const primary = slide.querySelector('.sp-banner-btn-primary');
-      if (primary && b.cta_label) { primary.textContent = b.cta_label; if (b.cta_url) primary.setAttribute('href', b.cta_url); }
-      const secondary = slide.querySelector('.sp-banner-btn-secondary');
-      if (secondary) {
-        if (b.secondary_cta_label) {
-          secondary.textContent = b.secondary_cta_label;
-          if (b.secondary_cta_url) secondary.setAttribute('href', b.secondary_cta_url);
-          secondary.style.display = '';
-        } else {
-          secondary.style.display = 'none';
-        }
-      }
-    });
-  }
+  // Homepage slides and section titles are written in index.htm (owner, 5 Dec 2026):
+  // they are no longer read from the admin panel.
 
-  // ---------------------------------------------------------------------------
-  // Homepage: section headings
-  // ---------------------------------------------------------------------------
-  function applyHomepageSections(sections) {
-    if (!Array.isArray(sections)) return;
-    sections.forEach(sec => {
-      const el = document.querySelector('[data-section-key="' + sec.section_key + '"]');
-      if (!el) return;
-      if (sec.is_visible === false || sec.is_visible === 0) { el.style.display = 'none'; return; }
-      let extra = sec.content_json;
-      if (typeof extra === 'string') { try { extra = JSON.parse(extra); } catch (e) { extra = {}; } }
-      extra = extra || {};
-      const kicker = el.querySelector('.sp-section-kicker');
-      if (kicker && extra.kicker) kicker.textContent = extra.kicker;
-      const title = el.querySelector('.sp-section-title');
-      if (title && sec.headline) {
-        title.innerHTML = esc(sec.headline) + (extra.emphasis ? ' <span class="sp-text-shimmer">' + esc(extra.emphasis) + '</span>' : '');
-      }
-      const subtitle = el.querySelector('.sp-section-subtitle');
-      if (subtitle && sec.subheadline) subtitle.textContent = sec.subheadline;
-    });
-  }
-
-  // FAQs (faq.htm, homepage, What We Do pages): js/spouzy-faqs.js
+  // FAQs (faq, homepage, What We Do pages): js/spouzy-faqs.js
   // Client stories (homepage, testimonials page, account): js/spouzy-stories.js
 
   function normalise(t) {
@@ -346,7 +244,7 @@
       '<option value="Any time">Any time</option><option value="Morning (9am–12pm)">Morning (9am–12pm)</option>' +
       '<option value="Afternoon (12pm–4pm)">Afternoon (12pm–4pm)</option><option value="Evening (4pm–9pm)">Evening (4pm–9pm)</option></select>' +
       '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:#5b3a44;">' +
-      '<input type="checkbox" name="consent" required style="margin-top:3px;"> <span>I agree that SPOUZY may call me, as described in the <a href="privacy-policy.htm" style="color:#8A402F;text-decoration:underline;">Privacy Policy</a>.</span></label>' +
+      '<input type="checkbox" name="consent" required style="margin-top:3px;"> <span>I agree that SPOUZY may call me, as described in the <a href="privacy-policy" style="color:#8A402F;text-decoration:underline;">Privacy Policy</a>.</span></label>' +
       '<button type="submit" class="sp-floating-btn sp-floating-btn-call" style="justify-content:center;border:none;cursor:pointer;"><i class="fa fa-phone" aria-hidden="true"></i> Request Callback</button>' +
       '<div class="sp-floating-callback-result" role="status" style="font-size:13px;line-height:1.5;"></div>' +
       '</form>';
@@ -410,13 +308,13 @@
         })
         .catch(() => {
           result.style.color = '#c02a2a';
-          result.textContent = 'Network error. Please use WhatsApp or call us.';
+          result.textContent = 'Network error. Please message us on SPOUZY Secure Chat or call us.';
         })
         .finally(() => { busy = false; btn.disabled = false; });
     });
   }
 
-  // Blog (blog.htm list, sliding banner and article pages): js/spouzy-blog.js
+  // Blog (blog list, sliding banner and article pages): js/spouzy-blog.js
 
   // ---------------------------------------------------------------------------
   // Customer account state in the header (Login → My Account, cart count)
@@ -438,7 +336,7 @@
   }
 
   function setCartCount(count) {
-    document.querySelectorAll('a[href="cart.htm"]').forEach(a => {
+    document.querySelectorAll('a[href="cart"]').forEach(a => {
       let badge = a.querySelector('.sp-cart-count');
       if (!count) { if (badge) badge.remove(); return; }
       if (!badge) {
@@ -454,12 +352,12 @@
   function applyLoggedInHeader(u) {
     window.SpouzyCustomer = u;
     const skip = '.sp-auth-tab, .sp-auth-secondary, [data-keep-next]';
-    document.querySelectorAll('a[href^="register.htm"]').forEach(a => {
+    document.querySelectorAll('a[href^="register"]').forEach(a => {
       if (a.matches(skip)) return;
       setLinkLabel(a, 'Login', 'My Account');
-      a.setAttribute('href', 'account.htm');
+      a.setAttribute('href', 'account');
     });
-    document.querySelectorAll('a[href^="create-account.htm"]').forEach(a => {
+    document.querySelectorAll('a[href^="create-account"]').forEach(a => {
       if (a.matches(skip)) return;
       setLinkLabel(a, 'Create Account', 'Log out');
       a.setAttribute('href', '#logout');
@@ -473,7 +371,7 @@
           body: '{}'
         }).finally(() => {
           document.cookie = 'spouzy_customer=; Max-Age=0; path=/';
-          window.location.href = 'index.htm';
+          window.location.href = '/';
         });
       });
     });
@@ -512,7 +410,7 @@
     let queue = [];
     let timer = null;
     const loggedIn = () => readCookie('spouzy_customer') === '1';
-    const here = () => (window.location.pathname.split('/').pop() || 'index.htm') + window.location.search;
+    const here = () => (window.location.pathname.split('/').pop() || '/') + window.location.search;
 
     function buffer(ev) {
       try {
@@ -587,10 +485,10 @@
 
   /** Header Login / Create Account links bring the visitor back to this page afterwards */
   function addReturnLinks() {
-    const page = (window.location.pathname.split('/').pop() || 'index.htm');
-    if (/^(register|create-account|account)\.htm$/.test(page)) return;
+    const page = (window.location.pathname.split('/').pop() || '/');
+    if (/^(register|create-account|account)(\.htm)?$/.test(page)) return;
     const next = encodeURIComponent(page + window.location.search);
-    document.querySelectorAll('a[href="register.htm"], a[href="create-account.htm"]').forEach(a => {
+    document.querySelectorAll('a[href="register"], a[href="create-account"]').forEach(a => {
       if (a.matches('.sp-auth-tab, .sp-auth-secondary, [data-keep-next]')) return;
       a.setAttribute('href', a.getAttribute('href') + '?next=' + next);
     });
@@ -617,6 +515,15 @@
     document.body.appendChild(s);
   }
 
+  /** Right-side upcoming Webinars & Trainings announcement popup (js/spouzy-event-popup.js) */
+  function loadEventPopup() {
+    if (document.querySelector('script[src$="spouzy-event-popup.js"]')) return;
+    const s = document.createElement('script');
+    s.src = '/js/spouzy-event-popup.js';
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+
   function loadScript(src) {
     if (document.querySelector('script[src$="' + src + '"]')) return;
     const s = document.createElement('script');
@@ -638,13 +545,12 @@
     initCallbackForm();
     loadChat();
     loadOffers();
+    loadEventPopup();
     addReturnLinks();
     initAccountHeader();
     Tracker.start();
     getJson('/content/settings').then(applySettings);
     if (document.querySelector('.sp-footer-social')) getJson('/content/social-links').then(applySocialLinks);
-    if (document.querySelector('.sp-hero-banner-slides')) getJson('/content/hero-banners').then(applyHeroBanners);
-    if (document.querySelector('[data-section-key]')) getJson('/content/homepage-sections').then(applyHomepageSections);
     loadFaqsAndStories();
     if (document.querySelector('article.sp-job-card')) getJson('/careers/openings').then(applyOpenings);
   }

@@ -67,6 +67,14 @@ export const IMAGE_SPECS = {
     where: 'Offer popup on the website: up to 400 px wide on computers, nearly full width on phones. The whole image is shown; nothing is cut off.',
     tip: 'Make the offer words large and keep about 60 px empty at every edge. A square 1080 × 1080 Instagram post works too.'
   },
+  eventBanner: {
+    focus: '50% 50%',
+    title: 'Webinar or training banner',
+    width: 1280, height: 720, minWidth: 800, minHeight: 450,
+    ratio: 16 / 9, ratioText: '16:9 landscape',
+    where: 'Webinars & Trainings cards, shareable detail page hero, and the right-side announcement popup.',
+    tip: 'Use a clean horizontal image without tiny text; details and dates are displayed crisply below the banner.'
+  },
   library: {
     focus: '50% 50%',
     title: 'Media library image',

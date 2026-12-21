@@ -104,7 +104,8 @@ router.get('/appointments', handle(async req => {
     booking_type: a.booking_type,
     status: a.status,
     payment_status: a.payment_status,
-    amount_inr: Math.round((a.amount_minor_units || 0) / 100)
+    amount_inr: Math.round((a.amount_minor_units || 0) / 100),
+    hold_expires_at: a.status === 'hold' ? a.hold_expires_at : null
   }));
 }));
 
