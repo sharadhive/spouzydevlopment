@@ -3,7 +3,8 @@
  *   - a continuously sliding banner of article banners (16:9) at the top: pauses on hover, touch or keyboard focus,
  *     can be dragged / swiped, has arrows and a pause button, and stays still for visitors who prefer less motion
  *   - every article as a card with its 16:9 thumbnail (falls back to the banner, then the picture inside the article)
- *   - blog?article=slug: the article with its 16:9 banner on top; the picture inside the article stays as before
+ *   - blog/<slug>: the article with its 16:9 banner on top. The server already writes it into the page
+ *     (backend/src/middlewares/ssr.middleware.js); this script only draws it when the server could not
  * Articles come from Admin → Content & Media → Blog. The cards already written in the page stay as they are.
  */
 (function () {
@@ -34,7 +35,7 @@
     return Math.max(1, Math.round(words / 200));
   }
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const articleUrl = a => 'blog?article=' + encodeURIComponent(a.slug);
+  const articleUrl = a => '/blog/' + encodeURIComponent(a.slug);
 
   /** A picture that cannot be loaded turns into the soft SPOUZY artwork instead of a broken image */
   function guardImages(root) {
@@ -253,7 +254,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // One article (blog?article=slug)
+  // One article (blog/<slug>), when the server could not write it into the page
   // ---------------------------------------------------------------------------
   async function initArticle(body, slug) {
     const a = await getJson('/content/blogs/' + encodeURIComponent(slug));
@@ -301,7 +302,14 @@
   function boot() {
     const body = document.querySelector('[data-blog-list]');
     if (!body) return;
-    const slug = new URLSearchParams(window.location.search).get('article');
+    // /blog/<slug> already written by the server: only the picture fallbacks are needed
+    if (body.getAttribute('data-blog-ssr') === 'article') {
+      guardImages(document);
+      body.querySelectorAll('.sp-blog-article img').forEach(im => im.addEventListener('error', () => { im.style.display = 'none'; }));
+      return;
+    }
+    const path = /^\/blog\/([^/?#]+)/.exec(window.location.pathname);
+    const slug = path ? decodeURIComponent(path[1]) : new URLSearchParams(window.location.search).get('article');
     if (slug) initArticle(body, slug);
     else initList(body);
   }

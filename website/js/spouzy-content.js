@@ -489,7 +489,9 @@
   function addReturnLinks() {
     const page = (window.location.pathname.split('/').pop() || '/');
     if (/^(register|create-account|account)(\.htm)?$/.test(page)) return;
-    const next = encodeURIComponent(page + window.location.search);
+    // a blog article (/blog/<slug>) comes back through its short form, which the login page accepts
+    const article = /^\/blog\/([a-z0-9-]+)\/?$/i.exec(window.location.pathname);
+    const next = encodeURIComponent(article ? 'blog?article=' + article[1] : page + window.location.search);
     document.querySelectorAll('a[href="register"], a[href="create-account"]').forEach(a => {
       if (a.matches('.sp-auth-tab, .sp-auth-secondary, [data-keep-next]')) return;
       a.setAttribute('href', a.getAttribute('href') + '?next=' + next);

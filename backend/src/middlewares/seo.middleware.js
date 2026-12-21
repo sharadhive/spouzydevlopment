@@ -96,7 +96,9 @@ function sitemap(websitePath) {
           const articles = await BlogArticle.findAll({ where: { is_published: true }, attributes: ['slug', 'updatedAt'] });
           for (const a of articles) {
             const d = a.get('updatedAt');
-            urls.push({ loc: `${SITE_URL}/blog?article=${encodeURIComponent(a.slug)}`, lastmod: d ? new Date(d).toISOString().slice(0, 10) : null, priority: 0.6, freq: 'monthly' });
+            // an article with the same address as a guide page is listed once, as that page
+            if (fs.existsSync(path.join(websitePath, a.slug + '.htm'))) continue;
+            urls.push({ loc: `${SITE_URL}/blog/${encodeURIComponent(a.slug)}`, lastmod: d ? new Date(d).toISOString().slice(0, 10) : null, priority: 0.6, freq: 'monthly' });
           }
         } catch (e) { /* blog list optional */ }
         try {

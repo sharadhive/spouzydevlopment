@@ -66,6 +66,13 @@ app.use(attachCsrfCookie);
 app.use(['/api/admin', '/api/customer', '/api/auth/logout', '/api/auth/change-password', '/api/secure-chat'], csrfProtection);
 
 // API Routes
+// When staff save anything in the admin panel, pages written by the server (blog, FAQs) are rebuilt on the next visit
+app.use('/api/admin', (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.on('finish', () => { if (res.statusCode < 400) require('./middlewares/ssr.middleware').clearCache(); });
+  }
+  next();
+});
 app.use('/api', routes);
 
 // Public media library (images uploaded by staff for banners, blogs, etc.)
@@ -106,6 +113,9 @@ if (fs.existsSync(websitePath)) {
   const seo = require('./middlewares/seo.middleware');
   app.get('/robots.txt', seo.robots);
   app.get('/sitemap.xml', seo.sitemap(websitePath));
+  // Server-side rendering of database content (blog articles, FAQs): see middlewares/ssr.middleware.js
+  const ssr = require('./middlewares/ssr.middleware');
+  app.use(ssr.blogLegacyRedirect);
   app.use(seo.redirects(websitePath));
   app.get('/webinars-and-training', seo.eventPage(websitePath));
   // SPOUZY Secure Chat apps (client and team): strict browser security rules, no outside scripts,
@@ -132,6 +142,8 @@ if (fs.existsSync(websitePath)) {
     }
     next();
   });
+  app.get('/blog/:slug', ssr.blogArticle(websitePath));
+  app.use(ssr.pages(websitePath));
   app.use(express.static(websitePath, {
     extensions: ['htm', 'html'],
     index: ['index.htm', 'index.html']
