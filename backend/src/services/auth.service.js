@@ -140,7 +140,7 @@ class AuthService {
     await user.save();
 
     const sessionId = uuidv4();
-    const expiresAt = new Date(Date.now() + config.security.sessionDurationHours * 3600 * 1000);
+    const expiresAt = new Date(Date.now() + config.security.customerSessionDays * 24 * 3600 * 1000);
 
     const session = await models.Session.create({
       id: sessionId,

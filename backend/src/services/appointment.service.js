@@ -102,7 +102,7 @@ class AppointmentService {
 
     const practitioners = await schedulingService.getEligiblePractitioners(service, input.practitionerId || null);
     if (!practitioners.length) {
-      const err = new Error('No practitioner is currently available for this service. Please contact us on WhatsApp.');
+      const err = new Error('No practitioner is currently available for this service. Please contact us on SPOUZY Secure Chat.');
       err.status = 409;
       throw err;
     }

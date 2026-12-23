@@ -122,7 +122,16 @@
       h('span', { text: 'Messages are private and encrypted, on SPOUZY’s own servers. Only approved SPOUZY counsellors can read them. Tap to learn more.' }));
   }
 
+  // The email code step is remembered for 30 minutes (never the code or the password), so opening the
+  // mail app or reloading the page does not lose it
+  const pendingCode = {
+    set(f) { try { localStorage.setItem('spouzyChatCode', JSON.stringify({ kind: f.kind, challenge: { challenge_id: f.challenge.challenge_id, masked_email: f.challenge.masked_email }, until: Date.now() + 30 * 60 * 1000 })); } catch (e) { /* ignore */ } },
+    get() { try { const v = JSON.parse(localStorage.getItem('spouzyChatCode')); return v && v.until > Date.now() && v.challenge ? v : null; } catch (e) { return null; } },
+    clear() { try { localStorage.removeItem('spouzyChatCode'); } catch (e) { /* ignore */ } }
+  };
+
   async function showGuest() {
+    if (S.live) { S.live.stop(); S.live = null; }
     S.view = 'guest';
     S.me = null;
     await loadCodeStatus();
@@ -137,6 +146,12 @@
     el.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); guestSubmit(); } });
     el.composer = h('div', { class: 'sc-composer' }, h('div', { class: 'sc-composer-row' }, h('div', { class: 'sc-compose-box' }, el.input), el.send));
     screen(topBar({ title: 'SPOUZY Care', sub: 'Private & encrypted chat', right: headerButtons() }), h('div', { class: 'sc-thread' }, el.messages, el.composer));
+    const wait = pendingCode.get();
+    if (wait) {
+      G.flow = { kind: wait.kind, challenge: wait.challenge };
+      await gBot(`Welcome back. Please type the 6-digit code I sent to ${wait.challenge.masked_email}.`, [{ id: 'resend', label: 'Send a new code' }, { id: 'cancel', label: 'Cancel' }]);
+      return expect('code');
+    }
     await gBot('Namaste, and welcome to SPOUZY Secure Chat. I am the SPOUZY care assistant, and I am glad you are here.');
     await gBot('To keep what you share private, our chat works with your SPOUZY account. Please log in, or create a free account in a few seconds, right here in the chat.', [
       { id: 'login', label: 'Log in' }, { id: 'signup', label: 'Create an account' }
@@ -218,6 +233,7 @@
   }
 
   async function backToStart() {
+    pendingCode.clear();
     G.flow = {};
     expect(null);
     await gBot('No problem. Would you like to log in or create an account?', [{ id: 'login', label: 'Log in' }, { id: 'signup', label: 'Create an account' }]);
@@ -312,6 +328,7 @@
     const r = await SC.api('POST', '/api/auth/customer/login/code', { identifier });
     if (!r.ok) { await gBot(r.message + ' Please type your password instead.'); return expect('login_pw'); }
     G.flow = { kind: 'login', identifier, challenge: r.data };
+    pendingCode.set(G.flow);
     await gBot(`I have sent a 6-digit login code to ${r.data.masked_email}. Please type it here.`, [{ id: 'resend', label: 'Send a new code' }, { id: 'cancel', label: 'Cancel' }]);
     return expect('code');
   }
@@ -324,6 +341,7 @@
       return null;
     }
     G.flow = { kind: 'forgot', identifier, challenge: r.data };
+    pendingCode.set(G.flow);
     await gBot(`I have sent a 6-digit code to ${r.data.masked_email}. Please type it here.`, [{ id: 'resend', label: 'Send a new code' }, { id: 'cancel', label: 'Cancel' }]);
     return expect('code');
   }
@@ -344,6 +362,7 @@
     f.password = null;
     if (r.ok && r.raw && r.raw.otp_required) {
       G.flow = { kind: 'signup', challenge: r.data };
+      pendingCode.set(G.flow);
       await gBot(`To confirm your email, I have sent a 6-digit code to ${r.data.masked_email}. Please type it here.`, [{ id: 'resend', label: 'Send a new code' }, { id: 'cancel', label: 'Cancel' }]);
       return expect('code');
     }
@@ -358,6 +377,7 @@
   }
 
   async function welcomed(isNew) {
+    pendingCode.clear();
     expect(null);
     await gBot(isNew ? 'Your account is ready. Opening your private chat now…' : 'Thank you, you are logged in. Opening your private chat now…');
     await afterLogin();

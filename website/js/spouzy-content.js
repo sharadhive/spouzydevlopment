@@ -388,8 +388,14 @@
     // Logged in through the popup (e.g. on the booking page): update the header without a reload
     document.addEventListener('spouzy:login', e => { if (e.detail && e.detail.user) applyLoggedInHeader(e.detail.user); });
     if (readCookie('spouzy_customer') !== '1') return;
-    fetch(API + '/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-      .then(r => (r.ok ? r.json() : null))
+    // Only the server's clear answer "not logged in" ends the login. After a short server or internet
+    // problem the page asks again.
+    const ask = triesLeft => fetch(API + '/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(r => {
+        if (r.status === 401) return null;
+        if (!r.ok) throw new Error('try again');
+        return r.json();
+      })
       .then(j => {
         const u = j && j.user;
         if (!u || !u.role || u.role.slug !== 'customer') {
@@ -398,7 +404,8 @@
         }
         applyLoggedInHeader(u);
       })
-      .catch(() => {});
+      .catch(() => { if (triesLeft > 0) setTimeout(() => ask(triesLeft - 1), 3000); });
+    ask(3);
   }
 
   // ---------------------------------------------------------------------------

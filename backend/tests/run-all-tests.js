@@ -558,7 +558,7 @@ async function runTestSuite() {
 
     // Cookie-authenticated admin writes need the CSRF header
     const cookieLogin = await requestApi('POST', '/api/auth/login', { email: 'admin@spouzy.com', password: 'AdminPass123!' });
-    const sessionCookie = (cookieLogin.headers['set-cookie'] || []).map(c => c.split(';')[0]).find(c => c.startsWith('spouzy_session='));
+    const sessionCookie = (cookieLogin.headers['set-cookie'] || []).map(c => c.split(';')[0]).find(c => c.startsWith('spouzy_admin='));
     const csrfNo = await requestApi('PUT', '/api/admin/settings', { announcement_text: 'x' }, { Cookie: `${sessionCookie}; spouzy_csrf=abc` });
     const csrfYes = await requestApi('PUT', '/api/admin/settings', { announcement_text: 'Confidential care since 2004.' }, { Cookie: `${sessionCookie}; spouzy_csrf=abc`, 'X-CSRF-Token': 'abc' });
     recordTest('Admin cookie session writes require the CSRF token', csrfNo.status === 403 && csrfYes.status === 200);

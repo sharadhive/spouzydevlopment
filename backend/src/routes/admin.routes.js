@@ -861,6 +861,7 @@ router.put('/services/:id', requirePermission('scheduling:edit'), async (req, re
     }
     await svc.update(updates);
     await auditService.log({ userId: req.user.id, action: 'SERVICE_UPDATE', entityType: 'Service', entityId: req.params.id, newValues: updates, req });
+    require('../services/chat.service').invalidate(); // the chat shows the new price at once
     res.json({ success: true, data: svc });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });

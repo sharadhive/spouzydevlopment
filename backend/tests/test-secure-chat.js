@@ -191,12 +191,7 @@ async function main() {
     let d = await choose('I would like guidance');
     assert.ok(d.messages.some(m => m.options && m.options.some(o => o.id === 'svc:pre')));
     d = await choose('Marriage counselling');
-    assert.ok(d.messages.some(m => /gentle questions/.test(m.text || '')));
-    d = await choose('First tell me more');
-    const info = d.messages.find(m => /How it works/.test(m.text || ''));
-    assert.ok(info, 'service details');
-    if (await models.Service.count({ where: { slug: 'couples-therapy' } })) assert.ok(/₹/.test(info.text), 'with session prices');
-    d = await choose('Yes, please ask me the questions');
+    assert.ok(d.messages.some(m => /few short questions/.test(m.text || '')));
     assert.ok(d.messages.some(m => /How long have you been married/.test(m.text || '')));
     d = await choose('5 to 10 years');
     assert.ok(d.messages.some(m => /Every stage of a marriage/.test(m.text || '')), 'kind acknowledgement');
@@ -321,6 +316,73 @@ async function main() {
     const d = await sayOn(B, bThread, 'I want to book another appointment');
     assert.ok(/one consultation at a time/i.test(botText(d)), botText(d));
   });
+  const nehaPhone = '6' + String(crypto.randomInt(0, 1e9)).padStart(9, '0');
+  const neha = await mkCustomer('Neha', 'Patil', '+91 ' + nehaPhone.slice(0, 5) + ' ' + nehaPhone.slice(5));
+  const N = browser();
+  await N.req('GET', '/api/health');
+  assert.strictEqual((await N.req('POST', '/api/auth/customer/login', { identifier: neha.email, password: 'Client-Pass-1' })).status, 200);
+  const nThread = (await N.req('POST', '/api/secure-chat/me/threads', {})).body.data.thread.id;
+  await check('prices in the chat follow the admin at once: service price and package price', async () => {
+    const svc = await models.Service.findOne({ where: { slug: 'couples-therapy' } });
+    const pkgs = (await ADM.req('GET', '/api/admin/packages')).body.data;
+    const list = Array.isArray(pkgs) ? pkgs : pkgs.packages;
+    const pkg = list.find(p => /single session/i.test(p.name));
+    const old = svc ? svc.price_60_minor : 0;
+    assert.ok(svc && pkg, 'the marriage service and the single session package exist');
+    const was = botText(await sayOn(N, nThread, 'marriage counselling fees'));
+    assert.ok(/₹/.test(was) && !/₹7,777|₹1,234\b/.test(was), 'a price question shows the present prices: ' + was);
+    try {
+      const r = await ADM.req('PUT', `/api/admin/services/${svc.id}`, { price_60_minor: 777700 });
+      assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+      let d = await sayOn(N, nThread, 'marriage counselling fees');
+      assert.ok(/₹7,777 for a 60-minute session/.test(botText(d)), 'new service price: ' + botText(d));
+      d = await sayOn(N, nThread, 'fees kitni hai');
+      assert.ok(/₹7,777/.test(botText(d)), botText(d));
+      await models.Package.update({ price_minor: 123400 }, { where: { id: pkg.id } }); // changed by another copy of the app
+      await new Promise(ok => setTimeout(ok, 5200));
+      d = await sayOn(N, nThread, 'marriage counselling fees');
+      assert.ok(/₹1,234\b/.test(botText(d)), 'new package price: ' + botText(d));
+    } finally {
+      await models.Service.update({ price_60_minor: old }, { where: { id: svc.id } });
+      await models.Package.update({ price_minor: pkg.price_minor }, { where: { id: pkg.id } });
+      require('../src/services/chat.service').invalidate();
+    }
+  });
+
+  await check('a client who wants a demo or cannot pay gets the free session, and can book it in the chat', async () => {
+    for (const text of ['I want a demo', 'demo chahiye', 'I don’t want to pay anything', 'paise nahi hai', 'I can’t afford it', 'bahut mehnga hai', 'free me baat kar sakte ho kya']) {
+      const d = await sayOn(N, nThread, text);
+      assert.ok(/do not have to pay|without paying anything/.test(botText(d)) && /30 minutes/.test(botText(d)) && /Dates are open from \d/.test(botText(d)), text + ' => ' + botText(d));
+      assert.ok(d.messages.some(m => (m.options || []).some(o => o.id === 'bookfree')), text + ': button to book the free session');
+    }
+    for (const text of ['my husband does not give me money', 'we fight because he does not pay for the house']) {
+      assert.ok(!/without paying|do not have to pay/.test(botText(await sayOn(N, nThread, text))), text + ' is a worry, not a price talk');
+    }
+    await sayOn(N, nThread, 'I want a demo');
+    let d = await pickOn(N, nThread, 'Book my free session');
+    if (/Which service/i.test(botText(d))) d = await pickOn(N, nThread, svcFixture.name);
+    assert.ok(/nothing to pay/.test(botText(d)) && !/paid session\?/.test(botText(d)), 'no question about paid sessions: ' + botText(d));
+    d = await pickOn(N, nThread, o => o.id === 'b_mode:video');
+    d = await pickOn(N, nThread, o => /^b_date:/.test(o.id));
+    d = await pickOn(N, nThread, o => /^b_time:/.test(o.id));
+    assert.strictEqual(Object.fromEntries(d.messages.find(m => m.kind === 'summary').lines).Fee, 'Free');
+    // back to a paid one, then "I cannot pay": the free session again
+    await sayOn(N, nThread, 'Not now', 'b_cancel');
+    await sayOn(N, nThread, 'Book an appointment', 'book');
+    if ((await lastOptsOf(N, nThread)).some(o => /^b_svc:/.test(o.id))) await pickOn(N, nThread, svcFixture.name);
+    await pickOn(N, nThread, 'Paid session, 60 min');
+    d = await sayOn(N, nThread, 'sorry I cannot pay');
+    assert.ok(/changed it to the free session/.test(botText(d)), botText(d));
+    await pickOn(N, nThread, o => o.id === 'b_mode:video');
+    await pickOn(N, nThread, o => /^b_date:/.test(o.id));
+    await pickOn(N, nThread, o => /^b_time:/.test(o.id));
+    d = await pickOn(N, nThread, 'Confirm booking');
+    assert.ok(/nothing to pay/.test(botText(d)), botText(d));
+    const appt = await models.Appointment.findOne({ where: { user_id: neha.id } });
+    assert.ok(appt && appt.booking_type === 'free' && appt.duration_minutes === 30 && !appt.amount_minor_units, 'free booking saved');
+    d = await sayOn(N, nThread, 'I want a demo');
+    assert.ok(/already have a session booked/.test(botText(d)), botText(d));
+  });
   await svcFixture.update({ is_active: false });
 
   const meera = await mkCustomer('Meera', 'Iyer', null);
@@ -344,7 +406,7 @@ async function main() {
     assert.ok(/It sounds like you have been arguing a lot/.test(t) && /not alone/.test(t), t);
     assert.ok(/marriage counselling/i.test(t), t);
     const opts = d.messages.find(m => m.options).options.map(o => o.id);
-    assert.ok(opts.includes('yes') && opts.includes('book') && opts.includes('human'));
+    assert.ok(d.messages.some(m => /few short questions/.test(m.text || '')) && opts.includes('skip'), 'details are asked straight away');
     const th = await models.SecureChatThread.findByPk(mThread);
     assert.strictEqual(th.service_slug, 'post');
   });
@@ -502,7 +564,7 @@ async function main() {
     assert.ok([401, 403].includes(cust.status));
     const me = await T.req('GET', '/api/secure-chat/team/me');
     assert.strictEqual(me.body.data.can_manage, false);
-    assert.strictEqual((await T.req('GET', '/api/secure-chat/admin/team')).status, 403);
+    assert.ok([401, 403].includes((await T.req('GET', '/api/secure-chat/admin/team')).status), 'team login gives no admin access');
   });
 
 
@@ -528,37 +590,16 @@ async function main() {
     assert.strictEqual(after[after.length - 1].text, 'Hello Meera, I am here with you.', 'no assistant notes in a counsellor chat');
   });
 
-  await check('counsellor ends the chat: closes by itself after 30 seconds, then the assistant looks after the client', async () => {
+  await check('counsellor ends the chat: closes at once, then the assistant looks after the client', async () => {
     const r = await T.req('PATCH', `/api/secure-chat/team/threads/${mThread}`, { status: 'closed' });
     assert.strictEqual(r.status, 200, JSON.stringify(r.body));
     let th = await models.SecureChatThread.findByPk(mThread);
-    assert.strictEqual(th.status, 'active', 'still open during the 30 seconds');
-    const endsIn = new Date(th.closed_at) - Date.now();
-    assert.ok(endsIn > 25000 && endsIn <= 30000, 'ends 30 seconds later');
-    let view = (await M.req('GET', `/api/secure-chat/me/threads/${mThread}/messages`)).body.data;
-    assert.ok(view.thread.ending_at, 'the client app knows the chat is ending');
-    assert.ok(view.messages.some(m => m.kind === 'system' && /ending this chat\. It will close in 30 seconds/.test(m.text)));
-    assert.strictEqual((await T.req('PATCH', `/api/secure-chat/team/threads/${mThread}`, { status: 'closed' })).status, 400, 'already ending');
-    // "Keep chat open" cancels the end
-    assert.strictEqual((await T.req('PATCH', `/api/secure-chat/team/threads/${mThread}`, { status: 'active' })).status, 200);
-    th = await models.SecureChatThread.findByPk(mThread);
-    assert.strictEqual(th.closed_at, null);
-    await chat.waitingTick(new Date(Date.now() + 60000));
-    th = await models.SecureChatThread.findByPk(mThread);
-    assert.strictEqual(th.status, 'active', 'kept open');
-    // end again; 30 seconds later (the server timer, or the 15-second check after a restart) closes it
-    await T.req('PATCH', `/api/secure-chat/team/threads/${mThread}`, { status: 'closed' });
-    await chat.waitingTick(new Date(Date.now() + 10000));
-    assert.strictEqual((await models.SecureChatThread.findByPk(mThread)).status, 'active', 'not before 30 seconds');
-    await chat.waitingTick(new Date(Date.now() + 31000));
-    th = await models.SecureChatThread.findByPk(mThread);
     assert.strictEqual(th.status, 'closed');
-    view = (await M.req('GET', `/api/secure-chat/me/threads/${mThread}/messages`)).body.data;
+    let view = (await M.req('GET', `/api/secure-chat/me/threads/${mThread}/messages`)).body.data;
     const n = view.messages.length;
     assert.ok(view.messages[n - 2].kind === 'system' && /Priya ended the chat/.test(view.messages[n - 2].text));
     const bye = view.messages[n - 1];
-    assert.ok(bye.from === 'bot' && /Thank you for talking with Priya, Meera/.test(bye.text) && bye.options.some(o => o.id === 'human'), bye.text);
-    assert.ok(!view.thread.ending_at);
+    assert.ok(bye.from === 'bot' && /How else may I help you/.test(bye.text) && bye.options.some(o => o.id === 'human'), bye.text);
     // the client writes again: the assistant answers, no counsellor needed
     const d = await sayOn(M, mThread, 'what is in my cart?');
     assert.ok(d.messages.some(m => m.from === 'bot' && /cart is empty/i.test(m.text || '')), 'assistant answers after the end');
@@ -762,6 +803,145 @@ async function main() {
     const json = JSON.parse(plain.subarray(0, plain.length - 1).toString());
     assert.strictEqual(json.body, 'New message from your SPOUZY counsellor');
     assert.ok(!/Private reply|Ananya/.test(plain.toString()), 'no chat text or names in notifications');
+  });
+
+  await check('silent counsellor, unknown question, problem told in own words', async () => {
+    const C = browser();
+    const u = await mkCustomer('Ritu', 'Shah', '9876500077');
+    assert.strictEqual((await C.req('POST', '/api/auth/customer/login', { identifier: u.email, password: 'Client-Pass-1' })).status, 200);
+    const made = (await C.req('POST', '/api/secure-chat/me/threads', {})).body.data;
+    const id = made.thread.id;
+    const write = async text => (await C.req('POST', `/api/secure-chat/me/threads/${id}/messages`, { text })).body.data;
+    for (const first of ['I want to talk to a counsellor', 'I need a counsellor', 'counsellor se baat karni hai']) {
+      const bot = require('../src/services/securechat/bot');
+      const out = await bot.handle({ step: 'open_q', a: {} }, u, { text: first }, '');
+      assert.ok(out.handoff, 'first message asks for a person: ' + first);
+    }
+    let d = await write('ok');
+    assert.strictEqual(d.thread.status, 'bot', 'a short reply is not handed over');
+    d = await write('my in-laws interfere and I do not know what to do');
+    assert.ok(d.messages.some(m => /few short questions/.test(m.text || '')), 'details are collected');
+    d = await write('I want to talk to a counsellor please');
+    assert.strictEqual(d.thread.status, 'waiting', 'asking for a person hands over');
+    assert.strictEqual((await T.req('PATCH', `/api/secure-chat/team/threads/${id}`, { assign: 'me' })).status, 200);
+    d = await write('are you there');
+    assert.ok(!d.messages.some(m => m.from === 'bot'), 'quiet while the counsellor is there');
+    await chat.waitingTick(new Date(Date.now() + 11 * 60000));
+    let view = (await C.req('GET', `/api/secure-chat/me/threads/${id}/messages`)).body.data;
+    assert.ok(view.messages.some(m => m.from === 'bot' && /has not been able to reply yet/.test(m.text || '')), 'assistant steps in');
+    assert.strictEqual(view.thread.status, 'active', 'still with the counsellor');
+    d = await write('what is my current plan');
+    assert.ok(d.messages.some(m => m.from === 'bot' && /do not have a paid plan/.test(m.text || '')), 'own plan');
+    await T.req('POST', `/api/secure-chat/team/threads/${id}/messages`, { text: 'Sorry, I am here now.' });
+    d = await write('thank you');
+    assert.ok(!d.messages.some(m => m.from === 'bot'), 'quiet again once the counsellor replies');
+    await T.req('PATCH', `/api/secure-chat/team/threads/${id}`, { status: 'closed' });
+    d = await write('can you help me with a visa application');
+    assert.strictEqual(d.thread.status, 'waiting', 'unknown question goes to a counsellor');
+    // client and team signed in in one browser: neither login replaces the other
+    const both = browser();
+    await both.req('POST', '/api/auth/customer/login', { identifier: u.email, password: 'Client-Pass-1' });
+    assert.strictEqual((await both.req('POST', '/api/secure-chat/team/login', { email: teamEmail, password: 'Team-Pass-1' })).status, 200);
+    assert.strictEqual((await both.req('GET', '/api/secure-chat/me')).status, 200, 'client still logged in');
+    assert.strictEqual((await both.req('POST', '/api/secure-chat/team/logout', {})).status, 200);
+    assert.strictEqual((await both.req('GET', '/api/secure-chat/me')).status, 200, 'client still logged in after team logout');
+  });
+
+  await check('team login: own login beside the admin panel, renewed while in use, log out stays logged out', async () => {
+    const both = browser();
+    assert.strictEqual((await both.req('POST', '/api/auth/login', { email: adminEmail, password: 'Admin-Pass-1' })).status, 200);
+    assert.strictEqual((await both.req('GET', '/api/secure-chat/team/me')).status, 200, 'admin opens the team app');
+    assert.strictEqual((await both.req('POST', '/api/auth/customer/login', { identifier: ananya.email, password: 'Client-Pass-1' })).status, 200);
+    assert.strictEqual((await both.req('GET', '/api/secure-chat/team/me')).status, 200, 'team app stays logged in after a client login');
+    assert.strictEqual((await both.req('GET', '/api/secure-chat/me')).status, 200, 'client is logged in too');
+    const admin = await models.User.findOne({ where: { email: adminEmail } });
+    const row = await models.Session.findOne({ where: { user_id: admin.id }, order: [['created_at', 'DESC']] });
+    await models.Session.update({ expires_at: new Date(Date.now() + 3600 * 1000) }, { where: { user_id: admin.id } });
+    await both.req('GET', '/api/secure-chat/team/me');
+    const best = Math.max(...(await models.Session.findAll({ where: { user_id: admin.id } })).map(x => new Date(x.expires_at).getTime()));
+    assert.ok(row && best > Date.now() + 6 * 24 * 3600 * 1000, 'login renewed while in use');
+    assert.strictEqual((await both.req('POST', '/api/auth/login', { email: adminEmail, password: 'Admin-Pass-1' })).status, 200);
+    assert.strictEqual((await both.req('POST', '/api/secure-chat/team/logout', {})).status, 200);
+    assert.strictEqual((await both.req('GET', '/api/secure-chat/team/me')).status, 401, 'stays logged out of the team app');
+    assert.strictEqual((await both.req('GET', '/api/secure-chat/admin/team')).status, 200, 'admin panel login untouched');
+    await models.Session.update({ expires_at: new Date(Date.now() + 7 * 24 * 3600 * 1000) }, { where: { user_id: admin.id } });
+  });
+
+  await check('team request without an email code goes to the administrator', async () => {
+    const mail = require('../src/services/mail.service');
+    const otp = require('../src/services/otp.service');
+    const team = require('../src/services/securechat/team');
+    const keep = { isEnabled: mail.isEnabled, send: mail.send };
+    const person = n => ({ first_name: 'Isha', last_name: 'Rao', email: `isha${n}.${stamp}@spouzy.com`, phone: '9820054321', password: 'Team-Pass-1' });
+    const note = async () => (await models.Notification.findOne({ where: { type: 'securechat_team_request' }, order: [['id', 'DESC']] })).message;
+    let sent = 0;
+    try {
+      mail.isEnabled = async () => true;
+      mail.send = async () => { sent++; return { accepted: true }; };
+      const step = await team.register(person(1));
+      assert.ok(step.otp_required, 'a working mailbox still gets a code');
+      const done = await team.requestWithoutCode({ challenge_id: step.challenge.challenge_id });
+      assert.strictEqual(done.pending, true);
+      assert.ok(/NOT confirmed/.test(await note()), 'the administrator is told');
+      await assert.rejects(() => team.requestWithoutCode({ challenge_id: step.challenge.challenge_id }));
+      const client = await otp.start({ purpose: 'login', email: ananya.email });
+      await assert.rejects(() => team.requestWithoutCode({ challenge_id: client.challenge_id }), 'only for team requests');
+      mail.send = async () => { sent++; throw new Error('no answer'); };
+      assert.strictEqual((await team.register(person(2))).pending, true, 'mail server down');
+      const before = sent;
+      assert.strictEqual((await team.register(person(3))).pending, true);
+      assert.strictEqual(sent, before, 'the next request does not wait for the mail server');
+    } finally { Object.assign(mail, keep); }
+    const N = browser();
+    const login = () => N.req('POST', '/api/secure-chat/team/login', { email: person(2).email, password: 'Team-Pass-1' });
+    assert.strictEqual((await login()).status, 403, 'no login before approval');
+    const id = (await ADM.req('GET', '/api/secure-chat/admin/team')).body.data.find(x => x.email === person(2).email).id;
+    const act = a => ADM.req('POST', `/api/secure-chat/admin/team/${id}/${a}`, {});
+    assert.strictEqual((await act('approve')).status, 200);
+    assert.strictEqual((await login()).status, 200, 'own login after approval');
+    assert.strictEqual((await act('disable')).status, 200);
+    assert.strictEqual((await N.req('GET', '/api/secure-chat/team/me')).status, 401, 'logged out at once');
+    assert.strictEqual((await login()).status, 403, 'cannot log in again');
+    assert.strictEqual((await act('remove')).status, 200);
+    assert.ok(!(await ADM.req('GET', '/api/secure-chat/admin/team')).body.data.some(x => x.id === id), 'removed');
+  });
+
+  await check('client, admin panel and team app: three logins in one browser, none ends another', async () => {
+    const one = browser();
+    const page = { Referer: 'http://localhost/admin/' };
+    const clientIn = async why => assert.strictEqual((await one.req('GET', '/api/secure-chat/me')).status, 200, 'client logged in: ' + why);
+    assert.strictEqual((await one.req('POST', '/api/auth/customer/login', { identifier: ananya.email, password: 'Client-Pass-1' })).status, 200);
+    assert.strictEqual((await one.req('GET', '/api/auth/me', null, page)).status, 401, 'the admin panel never opens with a client login');
+    await one.req('POST', '/api/auth/logout', {}, page);
+    await clientIn('after "Log out" in an empty admin panel');
+    // (the login page allows only a few tries, so this test puts the admin login in place itself)
+    const boss = await models.User.findOne({ where: { email: adminEmail } });
+    const adminLogin = async () => {
+      const row = await models.Session.create({ id: require('crypto').randomUUID(), user_id: boss.id, expires_at: new Date(Date.now() + 24 * 3600 * 1000) });
+      one.jar.spouzy_admin = row.id;
+    };
+    await adminLogin();
+    await clientIn('after an admin login');
+    assert.strictEqual((await one.req('GET', '/api/auth/me', null, page)).body.user.email, adminEmail);
+    assert.strictEqual((await one.req('GET', '/api/auth/me')).body.user.email, ananya.email);
+    assert.strictEqual((await one.req('GET', '/api/secure-chat/team/me')).status, 200, 'the admin opens the team app');
+    assert.strictEqual((await one.req('POST', '/api/auth/logout', {}, page)).status, 200);
+    assert.strictEqual((await one.req('GET', '/api/secure-chat/admin/team')).status, 403, 'admin logged out');
+    await clientIn('after the admin logs out');
+    assert.strictEqual((await one.req('GET', '/api/secure-chat/team/me')).status, 200, 'team app keeps its own login');
+    // in use: counted again from every visit, but never by the open chat request
+    const user = await models.User.findOne({ where: { email: ananya.email } });
+    const soon = new Date(Date.now() + 2 * 24 * 3600 * 1000);
+    await models.Session.update({ expires_at: soon }, { where: { user_id: user.id } });
+    const poll = await one.req('GET', '/api/secure-chat/me/updates?v=&tv=');
+    assert.ok(!(poll.headers && [].concat(poll.headers['set-cookie'] || []).some(c => /spouzy_(session|customer)=/.test(c))), 'no login cookie on chat updates');
+    await clientIn('renewed');
+    const best = Math.max(...(await models.Session.findAll({ where: { user_id: user.id } })).map(x => new Date(x.expires_at).getTime()));
+    assert.ok(best > Date.now() + 28 * 24 * 3600 * 1000, 'login renewed while in use');
+    await adminLogin();
+    assert.strictEqual((await one.req('POST', '/api/auth/logout', {})).status, 200, 'client logs out on the website');
+    assert.strictEqual((await one.req('GET', '/api/secure-chat/me')).status, 403, 'client logged out');
+    assert.strictEqual((await one.req('GET', '/api/auth/me', null, page)).status, 200, 'admin panel still logged in');
   });
 
   await check('a new chat keeps the old one as history', async () => {

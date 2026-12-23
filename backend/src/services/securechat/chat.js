@@ -367,17 +367,19 @@ async function clientSend(user, id, body = {}) {
     t.waiting_since = null;
   }
   const s = await settings();
-  if (t.status === 'bot' || t.status === 'waiting') {
+  const saved = t.status === 'active' ? open(t.state_enc, STATE(t.id), null) : null;
+  const covering = !!(saved && saved.cover); // the counsellor has been silent for a while
+  if (t.status === 'bot' || t.status === 'waiting' || covering) {
     // until a counsellor joins, the care assistant answers everything (the team sees the whole conversation)
-    const waiting = t.status === 'waiting';
-    const state = open(t.state_enc, STATE(t.id), null);
-    const position = waiting ? await queuePosition(t) : 0;
-    const r = await bot.handle(state, user, { text, optionId, waiting, position }, s.hours_text);
+    const waiting = t.status === 'waiting' || covering;
+    const state = saved || open(t.state_enc, STATE(t.id), null);
+    const position = t.status === 'waiting' ? await queuePosition(t) : 0;
+    const r = await bot.handle(state, user, { text, optionId, waiting, position, covering }, s.hours_text);
     created.push(...await saveBotReplies(t, r.replies));
     t.state_enc = seal(r.state, STATE(t.id));
     if (r.service_slug && bot.SERVICES.find(x => x.id === (r.state.a || {}).service)) t.service_slug = r.state.a.service;
     if (r.urgent) t.urgent = true;
-    if (r.handoff && !waiting) { t.status = 'waiting'; t.waiting_since = new Date(); }
+    if (r.handoff && t.status === 'bot') { t.status = 'waiting'; t.waiting_since = new Date(); }
   } else if (bot.isCrisis(text)) {
     // the counsellor is in charge, but safety numbers are shown straight away
     if (!t.urgent) created.push(...await saveBotReplies(t, [(await bot.handle({ step: 'open', a: {} }, user, { text }, s.hours_text)).replies[0]]));
@@ -635,6 +637,8 @@ async function teamSend(staff, id, body = {}) {
   if (!text) throw fail('Please type a message.');
   hub.clearTyping(t.id, 'team');
   if (t.status !== 'active' || !t.assigned_user_id) await joinChat(t, staff);
+  const state = open(t.state_enc, STATE(t.id), null);
+  if (state && state.cover) { state.cover = false; t.state_enc = seal(state, STATE(t.id)); } // the counsellor is back
   const row = await addMessage(t, 'staff', staff.id, 'text', { text, by: firstName(staff) || 'SPOUZY team' });
   t.waiting_since = null;
   t.team_read_id = Math.max(t.team_read_id, t.last_user_message_id);
@@ -649,34 +653,22 @@ async function teamTyping(staff, id) {
   return { ok: true };
 }
 
-const END_DELAY_MS = 30 * 1000;
-const endTimers = new Map();
+const COVER_AFTER_MS = 10 * 60 * 1000; // no counsellor reply for this long: the assistant helps meanwhile
 
 async function teamUpdate(staff, id, body = {}, req) {
   const t = await teamThreadRow(id);
   const changes = {};
-  const name = firstName(staff) || 'Your counsellor';
   let endNow = false;
-  let scheduled = null;
   if (body.assign === 'me') {
     await joinChat(t, staff);
     changes.assigned_user_id = staff.id;
     changes.status = 'active';
   } else if (body.assign === 'none') changes.assigned_user_id = null;
   if (body.status === 'closed' && t.status !== 'closed') {
-    if (t.status === 'active' && t.closed_at) throw fail('This chat is already ending.');
-    if (t.status === 'active') {
-      // a gentle goodbye: the chat closes by itself 30 seconds later and the care assistant takes over
-      scheduled = new Date(Date.now() + END_DELAY_MS);
-      changes.closed_at = scheduled;
-      await addMessage(t, 'system', staff.id, 'system', { text: `${name} is ending this chat. It will close in 30 seconds. After that, our care assistant will be right here for you.` });
-    } else endNow = true;
+    endNow = true; // the chat closes at once and the care assistant takes over
   }
   if (body.status === 'active') {
-    if (t.status === 'active' && t.closed_at) {
-      changes.closed_at = null;
-      await addMessage(t, 'system', staff.id, 'system', { text: `${name} is staying in the chat.` });
-    } else if (t.status === 'closed') {
+    if (t.status === 'closed') {
       await joinChat(t, staff);
       changes.status = 'active';
       changes.assigned_user_id = staff.id;
@@ -687,24 +679,11 @@ async function teamUpdate(staff, id, body = {}, req) {
   await touch(t, changes);
   await audit(staff, 'SECURECHAT_UPDATE', t.id, req, endNow ? { ...changes, status: 'closed' } : changes);
   if (endNow) await finishEnd(t.id, new Date(), { force: true, by: staff });
-  if (scheduled) scheduleEnd(t.id, scheduled);
-  if (changes.closed_at === null) clearEndTimer(t.id);
   notifyUser(t);
-  return { ok: true, ending_at: scheduled };
+  return { ok: true, ending_at: null };
 }
 
-function clearEndTimer(id) {
-  const old = endTimers.get(id);
-  if (old) { clearTimeout(old); endTimers.delete(id); }
-}
-function scheduleEnd(id, at) {
-  clearEndTimer(id);
-  const timer = setTimeout(() => { endTimers.delete(id); finishEnd(id, new Date()).catch(e => console.error('[secure-chat] end chat:', e.message)); }, Math.max(0, new Date(at) - Date.now()) + 250);
-  if (timer.unref) timer.unref();
-  endTimers.set(id, timer);
-}
-
-/** Close a chat whose 30 seconds have passed (or at once), and let the care assistant look after the client again */
+/** Close a chat, and let the care assistant look after the client again */
 async function finishEnd(id, now = new Date(), { force = false, by = null } = {}) {
   const t = await Thread.findByPk(id);
   if (!t) return false;
@@ -717,12 +696,13 @@ async function finishEnd(id, now = new Date(), { force = false, by = null } = {}
   const hi = firstName(client) ? ', ' + firstName(client) : '';
   await addMessage(t, 'bot', null, 'options', {
     text: wasActive
-      ? `Thank you for talking with ${cName || 'us'}${hi}. I hope it helped, even a little. I am right here whenever you need anything: a question, a booking, or help with a payment.`
+      ? `Thank you for talking with ${cName || 'us'}${hi}. I hope it helped, even a little. How else may I help you? Choose below, or just type your question.`
       : `Thank you for your patience${hi}. I am right here to help you with anything: a question, a booking, or help with a payment. And whenever you wish, I can connect you with a counsellor again.`,
     options: [{ id: 'go', label: 'I would like guidance' }, { id: 'book', label: 'Book an appointment' }, { id: 'support', label: 'Help with my booking, payment or bill' }, { id: 'ask', label: 'I have a question' }, { id: 'human', label: 'Talk to a counsellor again' }]
   });
   const state = open(t.state_enc, STATE(t.id), null) || { a: {} };
   state.step = 'menu';
+  state.cover = false;
   state.book = null;
   state.wait = null;
   state.lastOpts = null;
@@ -731,7 +711,6 @@ async function finishEnd(id, now = new Date(), { force = false, by = null } = {}
   t.closed_at = now;
   t.waiting_since = null;
   await touch(t);
-  clearEndTimer(t.id);
   return true;
 }
 
@@ -1071,6 +1050,29 @@ async function waitingTick(now = new Date()) {
     // chats a counsellor ended (backup for the 30-second timer, e.g. after a server restart)
     const ending = await Thread.findAll({ where: { status: 'active', closed_at: { [Op.ne]: null, [Op.lte]: now } }, attributes: ['id'], limit: 100 });
     for (const e of ending) if (await finishEnd(e.id, now)) sent++;
+    // a counsellor has not replied for a while: the assistant says it is here (the chat stays with the counsellor)
+    const quiet = await Thread.findAll({ where: { status: 'active', closed_at: null, last_sender: 'user' }, limit: 100 });
+    for (const q of quiet) {
+      const state = open(q.state_enc, STATE(q.id), null) || { a: {} };
+      if (state.cover) continue;
+      const first = await Message.findOne({ where: { thread_id: q.id, sender_type: 'user', id: { [Op.gt]: q.last_team_message_id || 0 } }, order: [['id', 'ASC']] });
+      if (!first || now - new Date(first.created_at || first.createdAt) < COVER_AFTER_MS) continue;
+      const client = await User.findByPk(q.user_id, { attributes: ['id', 'first_name'] });
+      const staff = q.assigned_user_id ? await User.findByPk(q.assigned_user_id, { attributes: ['id', 'first_name'] }) : null;
+      const prev = { last_sender: q.last_sender, last_message_at: q.last_message_at };
+      await addMessage(q, 'bot', null, 'options', {
+        text: `${firstName(staff) || 'Your counsellor'} has not been able to reply yet${firstName(client) ? ', ' + firstName(client) : ''}. I am here with you meanwhile. How else may I help you? Your counsellor will see everything you write.`,
+        options: [{ id: 'book', label: 'Book an appointment' }, { id: 'support', label: 'Help with my booking, payment or bill' }, { id: 'ask', label: 'I have a question' }]
+      });
+      q.last_sender = prev.last_sender; // the team still sees that the client is waiting for a reply
+      q.last_message_at = prev.last_message_at;
+      state.cover = true;
+      state.step = 'open';
+      q.state_enc = seal(state, STATE(q.id));
+      await touch(q);
+      notifyTeam(q);
+      sent++;
+    }
     const waiting = await Thread.findAll({ where: { status: 'waiting', waiting_since: { [Op.ne]: null } }, order: [['waiting_since', 'ASC'], ['id', 'ASC']], limit: 300 });
     for (let i = 0; i < waiting.length; i++) {
       const t = waiting[i];

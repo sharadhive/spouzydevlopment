@@ -85,6 +85,9 @@ app.use('/media/public', express.static(config.storage.publicUploads, {
 // Serve Admin Panel (built React SPA) if available, with SPA fallback
 const adminDistPath = path.resolve(__dirname, '../../admin/dist');
 if (fs.existsSync(adminDistPath)) {
+  // Requests from the admin panel say which page they come from (own website only), so the server can
+  // tell the admin login from a client login in the same browser (middlewares/auth.middleware.js)
+  app.use('/admin', (req, res, next) => { res.set('Referrer-Policy', 'same-origin'); next(); });
   app.use('/admin', express.static(adminDistPath));
   app.get('/admin/*', (req, res) => {
     res.sendFile(path.join(adminDistPath, 'index.html'));

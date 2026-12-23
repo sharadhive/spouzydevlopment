@@ -50,7 +50,7 @@
     screen(h('div', { class: 'sc-loading' }, h('div', { class: 'sc-spinner', role: 'status', 'aria-label': 'Loading' })));
     SC.registerSW('/team-chat-sw.js', '/team-chat').then(reg => { S.reg = reg; });
     const r = await SC.api('GET', API + '/me');
-    if (r.status === 401) return showLogin();
+    if (r.status === 401) { const wait = pendingCode.get(); return wait ? showCode(wait.challenge, wait.email) : showLogin(); }
     if (r.status === 403) return showNoAccess(r.message);
     if (!r.ok) return showLogin(null, r.message);
     S.me = r.data.user;
@@ -64,6 +64,28 @@
     startLive();
     if (new URLSearchParams(location.search).get('install') === '1' && SC.canInstall()) setTimeout(() => SC.install('SPOUZY Secure Chat Team'), 400);
   }
+
+  /** The login ended on the server: forget everything here once, so later checks cannot replace the page again */
+  function signedOut(noAccess) {
+    if (!S.me) return;
+    leave();
+    if (noAccess) showNoAccess(); else showLogin(null, 'Your login has ended. Please log in again.');
+  }
+  function leave() {
+    if (S.live) S.live.stop();
+    Object.assign(S, { me: null, live: null, openId: null, open: null, upload: null, threads: [], lastUnread: null, typingThreads: [], selecting: false });
+    S.selected.clear();
+    document.querySelectorAll('.sc-overlay, .sc-menu').forEach(x => x.remove());
+    document.title = 'SPOUZY Secure Chat Team';
+  }
+
+  // The email code step is remembered for 30 minutes, so opening the mail app or reloading does not lose it.
+  // Only the request number and the email are kept here, never the code or the password.
+  const pendingCode = {
+    set(challenge, email) { try { localStorage.setItem('spouzyTeamCode', JSON.stringify({ challenge: { challenge_id: challenge.challenge_id, masked_email: challenge.masked_email }, email, until: Date.now() + 30 * 60 * 1000 })); } catch (e) { /* ignore */ } },
+    get() { try { const v = JSON.parse(localStorage.getItem('spouzyTeamCode')); return v && v.until > Date.now() && v.challenge ? v : null; } catch (e) { return null; } },
+    clear() { try { localStorage.removeItem('spouzyTeamCode'); } catch (e) { /* ignore */ } }
+  };
 
   function showNoAccess(message) {
     authShell(h('div', { class: 'sc-card' },
@@ -135,6 +157,7 @@
   }
 
   function showCode(challenge, email) {
+    pendingCode.set(challenge, email);
     const err = errBox();
     const code = h('input', { class: 'sc-input sc-code-input', type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '6', 'aria-label': '6-digit code' });
     const btn = h('button', { class: 'sc-btn is-block', type: 'submit', text: 'Confirm email' });
@@ -145,6 +168,7 @@
       const r = await SC.api('POST', API + '/register/verify', { challenge_id: challenge.challenge_id, code: code.value });
       btn.disabled = false;
       if (!r.ok) return showErr(err, r.message);
+      pendingCode.clear();
       showPending(email);
     } },
     h('h2', { text: 'Confirm your work email' }),
@@ -152,10 +176,21 @@
     err,
     h('label', { class: 'sc-field' }, h('span', { text: 'Code' }), code),
     btn,
+    h('button', { class: 'sc-btn is-ghost is-block', style: 'margin-top:10px', type: 'button', text: 'No code? Ask the administrator', onclick: async e => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      const r = await SC.api('POST', API + '/register/without-code', { challenge_id: challenge.challenge_id });
+      b.disabled = false;
+      if (!r.ok) return showErr(err, r.message);
+      pendingCode.clear();
+      showPending(email);
+    } }),
     h('div', { class: 'sc-links' }, h('button', { class: 'sc-link', type: 'button', text: 'Send a new code', onclick: async () => {
       const r = await SC.api('POST', API + '/register/resend', { challenge_id: challenge.challenge_id });
-      if (r.ok) SC.toast('A new code has been sent.'); else showErr(err, r.message);
-    } })));
+      if (r.ok) { showErr(err, ''); pendingCode.set(challenge, email); SC.toast('A new code has been sent.'); } else showErr(err, r.message);
+    } }),
+    h('button', { class: 'sc-link', type: 'button', text: 'Use a different email', onclick: () => { pendingCode.clear(); showRegister(); } }),
+    h('button', { class: 'sc-link', type: 'button', text: 'Back to log in', onclick: () => { pendingCode.clear(); showLogin(); } })));
     authShell(form);
   }
 
@@ -169,9 +204,9 @@
   async function logout() {
     if (S.live) S.live.stop();
     try { await SC.disablePush(S.reg, API); } catch (e) { /* ignore */ }
-    await SC.api('POST', '/api/auth/logout', {});
+    await SC.api('POST', `${API}/logout`, {});
     await SC.media.clear();
-    S.me = null;
+    leave();
     showLogin();
   }
 
@@ -277,7 +312,7 @@
     const seq = ++inboxSeq;
     const r = await SC.api('GET', API + '/threads?' + query().toString());
     if (seq !== inboxSeq) return;
-    if (r.status === 401) return showLogin();
+    if (r.status === 401) return signedOut();
     if (!r.ok) return SC.toast(r.message);
     S.threads = r.data.threads;
     S.total = r.data.total;
@@ -502,10 +537,10 @@
     el.t.account = fresh;
   }
 
-  /** End chat: the client is told, and the chat closes by itself 30 seconds later */
+  /** End chat: the chat closes and the care assistant takes over */
   async function endChat() {
     const th = S.open && S.open.thread;
-    if (th && th.status === 'active' && !(await SC.confirm('End this chat?', 'The client is told that the chat will close in 30 seconds. After that, the care assistant looks after them again. You can still keep the chat open during those 30 seconds.', 'End chat'))) return;
+    if (th && th.status === 'active' && !(await SC.confirm('End this chat?', 'The chat closes now and the care assistant looks after the client again.', 'End chat'))) return;
     await update({ status: 'closed' });
   }
 
@@ -575,7 +610,7 @@
       const read = document.visibilityState === 'visible' ? '1' : '0';
       const r = await SC.api('GET', `${API}/threads/${id}/messages?after=${full ? 0 : S.open.lastId}&read=${read}`);
       if (S.openId !== id) return;
-      if (r.status === 401) return showLogin();
+      if (r.status === 401) return signedOut();
       if (!r.ok) { SC.toast(r.message); if (r.status === 404) { closeThread(); loadInbox(); } return; }
       const o = S.open;
       o.thread = r.data.thread;
@@ -814,7 +849,7 @@
       path: API + '/updates',
       params: () => (S.openId ? { thread: S.openId } : {}),
       onUpdate: async (u) => {
-        if (u.authLost) return u.status === 403 ? showNoAccess() : showLogin();
+        if (u.authLost) return signedOut(u.status === 403);
         const before = S.typingThreads.join(',');
         S.typingThreads = u.typingThreads || [];
         if (S.open) {

@@ -32,8 +32,10 @@ const config = {
     sessionSecret: process.env.SESSION_SECRET || 'dev_session_secret_32_chars_long_12345',
     encryptionKey: process.env.ENCRYPTION_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
     csrfSecret: process.env.CSRF_SECRET || 'dev_csrf_secret_32_chars_long_12345',
-    sessionDurationHours: 24 * 7, // 7 days
-    cookieName: 'spouzy_session'
+    sessionDurationHours: 24 * 7, // admin panel: 7 days
+    customerSessionDays: 30, // clients: 30 days, counted again from every visit, so only "Log out" ends it
+    cookieName: 'spouzy_session', // client login (website, client chat)
+    adminCookieName: 'spouzy_admin' // admin panel login
   },
 
   // STORAGE_PATH is relative to the backend/ folder (default ./storage) or absolute

@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authService = require('../services/auth.service');
-const { authenticate } = require('../middlewares/auth.middleware');
+const { authenticate, setCustomerCookies, setAdminCookie, CLIENT_COOKIE, ADMIN_COOKIE } = require('../middlewares/auth.middleware');
 const { authLimiter, customerAuthLimiter } = require('../middlewares/rateLimit.middleware');
 const { sendError } = require('../config/validation');
 const activityService = require('../services/activity.service');
@@ -60,13 +60,8 @@ router.post('/login', authLimiter, async (req, res, next) => {
 
     const result = await authService.loginAdmin({ email, password, req });
 
-    // Set secure HTTP-only session cookie
-    res.cookie('spouzy_session', result.token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
-    });
+    // The admin panel has its own secure cookie, so it never replaces a client's login on this browser
+    setAdminCookie(res, result.token);
 
     res.json({
       success: true,
@@ -78,24 +73,6 @@ router.post('/login', authLimiter, async (req, res, next) => {
     res.status(401).json({ success: false, message: err.message });
   }
 });
-
-// Customer accounts (website). A readable `spouzy_customer` flag cookie tells the website
-// to show "My Account"; the session itself stays in the HTTP-only cookie.
-const SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
-function setCustomerCookies(res, token) {
-  res.cookie('spouzy_session', token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: SESSION_MAX_AGE
-  });
-  res.cookie('spouzy_customer', '1', {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: SESSION_MAX_AGE
-  });
-}
 
 // Customer Registration. When the mail driver is on, the account is created only after the
 // 6-digit code from the email is entered (POST /customer/register/verify); otherwise straight away.
@@ -234,7 +211,7 @@ router.post('/customer/login/code/verify', codeCheckLimiter, async (req, res) =>
 router.post('/customer/password/forgot', codeSendLimiter, async (req, res) => {
   try {
     if (!(await mailService.otpRequired('password'))) {
-      return res.status(503).json({ success: false, code: 'EMAIL_OFF', message: 'Password reset by email is not available right now. Please ask our team on WhatsApp.' });
+      return res.status(503).json({ success: false, code: 'EMAIL_OFF', message: 'Password reset by email is not available right now. Please call us on +91 85919 45055.' });
     }
     const identifier = String((req.body || {}).identifier || (req.body || {}).email || '').trim();
     if (!identifier) return res.status(400).json({ success: false, message: 'Enter the email or mobile number of your account.', errors: { identifier: 'Required' } });
@@ -440,8 +417,13 @@ router.post('/logout', authenticate, async (req, res, next) => {
       await activityService.record(req.user.id, 'logout', { req });
     }
     await authService.logout(token);
-    res.clearCookie('spouzy_session', { path: '/' });
-    res.clearCookie('spouzy_customer', { path: '/' });
+    // only the login that pressed "Log out" ends
+    if (req.sessionCookie === ADMIN_COOKIE) {
+      res.clearCookie(ADMIN_COOKIE, { path: '/' });
+    } else {
+      res.clearCookie(CLIENT_COOKIE, { path: '/' });
+      res.clearCookie('spouzy_customer', { path: '/' });
+    }
     res.json({ success: true, message: 'Logged out successfully' });
   } catch (err) {
     next(err);

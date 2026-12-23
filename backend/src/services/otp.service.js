@@ -188,6 +188,17 @@ async function verify(challengeId, code, purposes) {
   return { row, payload: readPayload(row) };
 }
 
+/**
+ * Team access requests only: take the stored details without the code. An administrator decides on every
+ * team request, so nobody gets in this way. Never use this for client accounts, logins or passwords.
+ */
+async function takeTeamRequest(challengeId) {
+  const row = await findOpen(challengeId, ['team_signup']);
+  const [count] = await EmailOtp.update({ used_at: new Date() }, { where: { id: row.id, used_at: null } });
+  if (!count) throw fail('This request was already sent.', 409);
+  return { row, payload: readPayload(row) };
+}
+
 /** Make a used code usable again (when the next step failed for a reason that is not the customer's) */
 async function release(row) {
   try { await EmailOtp.update({ used_at: null }, { where: { id: row.id } }); } catch (e) { /* ignore */ }
@@ -201,4 +212,4 @@ async function cleanup() {
   } catch (e) { /* ignore */ }
 }
 
-module.exports = { start, resend, verify, release, cleanup, maskEmail, CODE_MINUTES, RESEND_SECONDS, _hashCode: hashCode };
+module.exports = { start, resend, verify, release, takeTeamRequest, cleanup, maskEmail, CODE_MINUTES, RESEND_SECONDS, _hashCode: hashCode };

@@ -43,8 +43,11 @@
     const d = String(s || '').replace(/\D/g, '');
     return d.length >= 10 ? d : DEFAULT_WA;
   }
-  function waLink(text) {
-    return 'https://wa.me/' + waDigits() + '?text=' + encodeURIComponent(text);
+  // Help links open SPOUZY Secure Chat with the message ready to send
+  function openChat(text) {
+    if (window.SpouzySecureChat) { window.SpouzySecureChat.open(text); return; }
+    storage(st => st.setItem('spouzySecureChatDraft', String(text).slice(0, 2000)));
+    window.location.href = '/secure-chat';
   }
   function formatDate(v) {
     if (!v) return '';
@@ -100,7 +103,13 @@
     if (!mePromise) {
       mePromise = (async () => {
         if (readCookie('spouzy_customer') !== '1') return null;
-        const r = await api('GET', '/auth/me');
+        // Only the server's clear answer "not logged in" ends the login, not a short server or internet problem
+        let r = await api('GET', '/auth/me');
+        for (let i = 0; i < 3 && !r.ok && r.status !== 401 && r.status !== 403; i++) {
+          await new Promise(res => setTimeout(res, 700 * (i + 1)));
+          r = await api('GET', '/auth/me');
+        }
+        if (!r.ok && r.status !== 401 && r.status !== 403) { mePromise = null; return null; }
         const u = r.ok && r.raw && r.raw.user;
         if (!u || !u.role || u.role.slug !== 'customer') {
           document.cookie = 'spouzy_customer=; Max-Age=0; path=/';
@@ -198,23 +207,23 @@
 
     const forgot = document.getElementById('spForgotLink');
     if (forgot) {
-      const askWhatsApp = () => {
+      const callTeam = () => {
         const email = (document.getElementById('spLoginEmail').value || '').trim();
-        window.open(waLink('Hello SPOUZY, I need help resetting my account password.' + (email ? ' My registered email is ' + email + '.' : '')), '_blank', 'noopener');
+        window.location.href = 'tel:+918591945055';
       };
       forgot.addEventListener('click', async e => {
         e.preventDefault();
-        if (!(await emailCodes()).reset_by_email) return askWhatsApp();
+        if (!(await emailCodes()).reset_by_email) return callTeam();
         const res = await forgotDialog((document.getElementById('spLoginEmail').value || '').trim());
         if (res && res.ok) await afterAuth(false);
       });
-      // With email codes on, the customer can reset the password without our team (WhatsApp stays as a second option)
+      // With email codes on, the customer can reset the password without our team (calling us stays as a second option)
       emailCodes().then(c => {
         const help = forgot.closest('.sp-auth-help');
         if (!c.reset_by_email || !help) return;
-        help.innerHTML = 'Forgot your password? <a href="#" data-forgot-email>Reset it with an email code</a> or <a href="#" data-forgot-wa>ask us on WhatsApp</a>.';
+        help.innerHTML = 'Forgot your password? <a href="#" data-forgot-email>Reset it with an email code</a> or <a href="#" data-forgot-wa>call us</a>.';
         help.querySelector('[data-forgot-email]').addEventListener('click', e => { e.preventDefault(); forgot.click(); });
-        help.querySelector('[data-forgot-wa]').addEventListener('click', e => { e.preventDefault(); askWhatsApp(); });
+        help.querySelector('[data-forgot-wa]').addEventListener('click', e => { e.preventDefault(); callTeam(); });
       });
     }
 
@@ -535,16 +544,16 @@
 
   function renderSuccess(app, order, extra) {
     const free = order.total_minor === 0;
-    const wa = waLink('Hello SPOUZY, my order ' + order.order_no + ' (' + orderItemsText(order.items) + ') is ' + (free ? 'confirmed' : 'paid') + '. Please help me schedule my sessions.');
+    const chatText = ('Hello SPOUZY, my order ' + order.order_no + ' (' + orderItemsText(order.items) + ') is ' + (free ? 'confirmed' : 'paid') + '. Please help me schedule my sessions.');
     app.innerHTML = '<div class="sp-shop-success">' +
       '<div class="sp-shop-success-icon" aria-hidden="true">✓</div>' +
       '<h2>' + (free ? 'Your free package is confirmed' : 'Payment received — thank you!') + '</h2>' +
       '<p>Order <strong>' + esc(order.order_no) + '</strong> · ' + esc(orderItemsText(order.items)) + (free ? '' : ' · ' + inr(order.total_inr)) + '</p>' +
-      '<p>Our care team will contact you on WhatsApp to schedule your sessions. You can also message us now.</p>' +
+      '<p>Our care team will contact you to schedule your sessions. You can also message us now.</p>' +
       (extra || '') +
       '<div class="sp-shop-actions">' +
         (free ? '<a class="sp-cta-primary" href="book-appointment?type=free"><span>Book your free consultation</span><span class="arrow">↗</span></a>' : '') +
-        '<a class="sp-auth-secondary" href="' + esc(wa) + '" target="_blank" rel="noopener">Message us on WhatsApp ↗</a>' +
+        '<a class="sp-auth-secondary" href="secure-chat" data-secure-chat data-draft="' + esc(chatText) + '">Message us on Secure Chat ↗</a>' +
         '<a class="sp-auth-secondary" href="account#orders">View my orders ↗</a>' +
       '</div></div>';
     announceCart(0);
@@ -658,7 +667,7 @@
         await loadScript(cart.payment && cart.payment.checkoutScript);
       } catch (e) {
         setBusy(btn, false);
-        message = 'The payment window could not be opened. Please check your internet connection and try again, or contact us on WhatsApp.';
+        message = 'The payment window could not be opened. Please check your internet connection and try again, or contact us on Secure Chat.';
         messageTone = 'error';
         load();
         return;
@@ -826,7 +835,7 @@
         '<p class="sp-form-error" data-gate-error hidden></p>' +
         '<button type="submit" class="sp-cta-primary sp-auth-submit"><span>' + esc(confirmLabel('Log in')) + '</span><span class="arrow">↗</span></button>' +
         '<p class="sp-auth-help" data-gate-code-row hidden>No password at hand? <a href="#" data-gate-code>Log in with an email code</a></p>' +
-        '<p class="sp-auth-help">Forgot your password? <a href="#" data-gate-forgot>Ask us on WhatsApp</a></p>' +
+        '<p class="sp-auth-help">Forgot your password? <a href="#" data-gate-forgot>Call us on +91 85919 45055</a></p>' +
         '<p class="sp-auth-help">New to SPOUZY? <a href="#" data-gate-go="signup">Create a free account</a></p>' +
       '</form>'
     );
@@ -850,7 +859,7 @@
         gateState.prefill = { ...gateState.prefill, email: EMAIL_RE.test(id) ? id : (gateState.prefill || {}).email };
         return gateForgot({ identifier: id, onDone: () => gateSuccess(), onBack: () => gateLogin({ identifier: id }) });
       }
-      window.open(waLink('Hello SPOUZY, I need help resetting my account password.' + (id ? ' My registered email/mobile is ' + id + '.' : '')), '_blank', 'noopener');
+      window.location.href = 'tel:+918591945055';
     });
     const form = body.querySelector('[data-gate-form]');
     form.addEventListener('submit', async e => {
@@ -1000,7 +1009,7 @@
     let timer = null;
     function paintResend() {
       if (!slot.isConnected) { clearInterval(timer); return; }
-      if (ch.resend_in === null) { slot.textContent = 'ask us on WhatsApp.'; clearInterval(timer); return; }
+      if (ch.resend_in === null) { slot.textContent = 'call us on +91 85919 45055.'; clearInterval(timer); return; }
       const left = Math.ceil((resendAt - Date.now()) / 1000);
       if (left > 0) {
         slot.innerHTML = 'send a new code in <strong>' + left + 's</strong>.';
@@ -1096,7 +1105,7 @@
         '<input class="sp-form-input-modern" type="text" id="spForgotId" name="identifier" autocomplete="username" value="' + esc(opts.identifier || '') + '"></div>' +
         '<p class="sp-form-error" data-gate-error hidden></p>' +
         '<button type="submit" class="sp-cta-primary sp-auth-submit"><span>Email me a code</span><span class="arrow">↗</span></button>' +
-        '<p class="sp-auth-help">No access to this email? <a href="#" data-forgot-wa>Ask us on WhatsApp</a></p>' +
+        '<p class="sp-auth-help">No access to this email? <a href="#" data-forgot-wa>Call us on +91 85919 45055</a></p>' +
         (opts.onBack ? '<p class="sp-auth-help"><a href="#" data-forgot-back>Back to log in</a></p>' : '') +
       '</form>',
       'fa-key'
@@ -1105,7 +1114,7 @@
     body.querySelector('[data-forgot-wa]').addEventListener('click', e => {
       e.preventDefault();
       const id = field(form, 'identifier').value.trim();
-      window.open(waLink('Hello SPOUZY, I need help resetting my account password.' + (id ? ' My registered email/mobile is ' + id + '.' : '')), '_blank', 'noopener');
+      window.location.href = 'tel:+918591945055';
     });
     if (opts.onBack) body.querySelector('[data-forgot-back]').addEventListener('click', e => { e.preventDefault(); opts.onBack(); });
     form.addEventListener('submit', async e => {
@@ -1118,7 +1127,7 @@
       setBusy(btn, false);
       if (!r.ok) {
         if (r.raw && r.raw.code === 'EMAIL_OFF') {
-          return gateError(body, esc(r.message) + ' <a href="' + waLink('Hello SPOUZY, I need help resetting my account password. My registered email/mobile is ' + identifier + '.') + '" target="_blank" rel="noopener">Open WhatsApp</a>');
+          return gateError(body, esc(r.message) + ' <a href="tel:+918591945055">Call us</a>');
         }
         return gateError(body, esc(r.message || 'Could not send the code. Please try again.'));
       }
@@ -1352,7 +1361,7 @@
         '<div><strong>' + esc(formatDate(a.date + 'T00:00:00+05:30')) + ' · ' + esc(a.start_time) + '</strong><small>' + esc(a.reference_no) + '</small></div>' +
         '<div class="sp-order-items">' + esc(a.service || 'Consultation') + (a.practitioner ? ' with ' + esc(a.practitioner) : '') +
           '<small>' + esc(MODE_LABELS[a.mode] || a.mode || '') + (a.clinic_location ? ' · ' + esc(a.clinic_location) : '') + ' · ' + (a.booking_type === 'free' ? 'Free' : (a.payment_status === 'paid' ? 'Paid' : 'Payment pending')) + '</small></div>' +
-        '<div>' + (isUpcoming ? '<a class="sp-appt-help" target="_blank" rel="noopener" href="' + esc(waLink('Hello SPOUZY, I would like to reschedule or cancel my appointment ' + a.reference_no + ' on ' + a.date + ' at ' + a.start_time + '.')) + '">Reschedule / cancel</a>' : '') + '</div>' +
+        '<div>' + (isUpcoming ? '<a class="sp-appt-help" href="secure-chat" data-secure-chat data-draft="' + esc('Hello SPOUZY, I would like to reschedule or cancel my appointment ' + a.reference_no + ' on ' + a.date + ' at ' + a.start_time + '.') + '">Reschedule / cancel</a>' : '') + '</div>' +
         '<div><span class="sp-order-status is-' + esc(a.status === 'hold' ? 'pending_payment' : a.status) + '">' + esc(APPT_LABELS[a.status] || a.status) + '</span></div>' +
       '</div>';
     const apptHtml = appts.length
@@ -1367,7 +1376,7 @@
         '<a href="#stories"><strong>My stories</strong><span data-my-stories-count>Share your experience</span></a>' +
         '<a href="#bills"><strong>My bills</strong><span>' + (newBills ? newBills + ' new bill' + (newBills > 1 ? 's' : '') : (bills.length ? bills.length + ' bill' + (bills.length > 1 ? 's' : '') : 'Your payment bills')) + '</span></a>' +
         '<a href="book-appointment"><strong>Book a session</strong><span>Free or paid consultation</span></a>' +
-        '<a href="' + esc(waLink('Hello SPOUZY, I have a question about my account (' + (profile.email || '') + ').')) + '" target="_blank" rel="noopener"><strong>WhatsApp us</strong><span>Talk to the care team</span></a>' +
+        '<a href="secure-chat" data-secure-chat data-draft="' + esc('Hello SPOUZY, I have a question about my account (' + (profile.email || '') + ').') + '"><strong>Secure Chat</strong><span>Talk to the care team</span></a>' +
       '</div>' +
       '<section id="appointments" class="sp-account-section"><h2>My appointments</h2>' + apptHtml +
         '<div class="sp-shop-actions"><a class="sp-cta-primary" href="book-appointment"><span>Book an appointment</span><span class="arrow">↗</span></a>' +

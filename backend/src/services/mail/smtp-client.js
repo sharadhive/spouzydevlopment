@@ -18,6 +18,17 @@ const crypto = require('crypto');
 const CONNECT_TIMEOUT = 15000;
 const COMMAND_TIMEOUT = 30000;
 
+// Many networks block one of the two standard mail ports. If the chosen one does not answer at all, the
+// other one of the same server is tried. Both are encrypted, and the certificate check stays the same.
+const OTHER_PORT = {
+  '465/ssl': { port: 587, security: 'starttls' },
+  '587/starttls': { port: 465, security: 'ssl' }
+};
+const NO_ANSWER = ['ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'EHOSTUNREACH', 'ENETUNREACH', 'EACCES'];
+const FIRST_TRY_TIMEOUT = 8000;
+const REMEMBER_MS = 10 * 60 * 1000;
+const working = new Map(); // "host|port" -> the port that answered last, so the next email does not wait
+
 class SmtpError extends Error {
   constructor(message, { code, response, stage } = {}) {
     super(message);
@@ -177,7 +188,7 @@ class SmtpConnection {
       const timer = setTimeout(() => {
         done(new SmtpError(`Could not connect to ${host}:${port} (no answer). Check the host and port, or the hosting may block outgoing mail on this port.`, { code: 'ETIMEDOUT', stage: 'connect' }));
         if (this.socket) this.socket.destroy();
-      }, CONNECT_TIMEOUT);
+      }, this.opts.connectTimeout || CONNECT_TIMEOUT);
       const onError = (err) => done(err);
       let socket;
       if (security === 'ssl') {
@@ -271,6 +282,7 @@ class SmtpConnection {
 
   async open() {
     await this.connect();
+    this.connected = true;
     const greeting = await this._read('greeting', CONNECT_TIMEOUT);
     if (this.opts.debug) this.opts.debug('S: ' + greeting.text);
     if (greeting.code !== 220) throw new SmtpError(`The mail server refused the connection: ${greeting.text}`, { code: 'EPROTOCOL', response: greeting.text, stage: 'greeting' });
@@ -346,15 +358,46 @@ function friendlyError(err, opts = {}) {
   return raw || 'The email could not be sent.';
 }
 
+/** Connect and log in. Nothing is sent before this has worked, so an email can never go out twice. */
+async function openConnection(opts) {
+  const other = OTHER_PORT[`${opts.port}/${opts.security}`];
+  const key = `${opts.host}|${opts.port}`;
+  const known = working.get(key);
+  const second = other && { ...opts, ...other };
+  let tries = second ? [opts, second] : [opts];
+  if (second && known && known.port === second.port && Date.now() - known.at < REMEMBER_MS) tries = [second, opts];
+  let firstError = null;
+  for (let i = 0; i < tries.length; i++) {
+    const o = i < tries.length - 1 ? { ...tries[i], connectTimeout: FIRST_TRY_TIMEOUT } : tries[i];
+    const conn = new SmtpConnection(o);
+    try {
+      await conn.open();
+      working.set(key, { port: o.port, at: Date.now() });
+      if (o.port !== opts.port) console.warn(`[mail] ${opts.host}:${opts.port} does not answer, using port ${o.port} instead`);
+      return conn;
+    } catch (err) {
+      conn.destroy();
+      const noAnswer = !conn.connected && NO_ANSWER.includes(err.code);
+      if (!noAnswer || (tries.length === 1)) {
+        err.friendly = friendlyError(err, o);
+        throw err;
+      }
+      if (!firstError) firstError = err;
+    }
+  }
+  working.delete(key);
+  firstError.friendly = `${opts.host} does not answer on port 465 or on port 587. This computer's or server's network is blocking outgoing email, or the mail server is down. Try another internet connection (for example a mobile hotspot, VPN off), or ask the hosting support.`;
+  throw firstError;
+}
+
 /**
  * Send one message.
  * opts: { host, port, security, user, pass, rejectUnauthorized, clientName, debug }
  * message: { from, fromName, to, replyTo, subject, text, html }
  */
 async function sendMail(opts, message) {
-  const conn = new SmtpConnection(opts);
+  const conn = await openConnection(opts);
   try {
-    await conn.open();
     const data = buildMessage(message);
     const response = await conn.send({ from: message.from, to: message.to, data });
     await conn.quit();
@@ -369,9 +412,8 @@ async function sendMail(opts, message) {
 
 /** Connect and log in only (nothing is sent) */
 async function verify(opts) {
-  const conn = new SmtpConnection(opts);
+  const conn = await openConnection(opts);
   try {
-    await conn.open();
     await conn.quit();
     return true;
   } catch (err) {

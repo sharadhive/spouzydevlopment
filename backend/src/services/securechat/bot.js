@@ -316,7 +316,8 @@ async function plansFor(st, ctx) {
   if (!pick && /just me/i.test(st.a.attend || '')) pick = list.find(p => /single|individual/i.test(p.name));
   if (!pick) pick = list.find(p => p.is_free) || list[0];
   const owned = new Set(((ctx && ctx.paidOrders) || []).flatMap(o => o.items));
-  return list.slice(0, 3).map(p => ({
+  const shown = list.find(p => owned.has(p.name)) || pick; // one suggestion, no pressure
+  return (shown ? [shown] : []).map(p => ({
     name: p.name,
     tagline: p.tagline || '',
     price_inr: p.price_inr,
@@ -404,8 +405,13 @@ async function supportAnswer(topic, user) {
       return say(ctx.bills
         ? `You have ${ctx.bills} ${ctx.bills === 1 ? 'bill' : 'bills'}. You can open and download ${ctx.bills === 1 ? 'it' : 'them'} from My Account → My bills.`
         : 'You do not have any bills yet. A bill is created automatically when a payment is completed.', { links: [{ label: 'My bills', url: 'account#bills' }], options: HELPED });
-    case 'orders':
-      return say(ctx.orders.length ? ['Your packages and orders:', ...ctx.orders.slice(0, 5).map(orderLine)].join('\n') : 'You have no package orders yet.', { links: [{ label: 'My orders', url: 'account#orders' }, { label: 'See plans', url: 'packages' }], options: HELPED });
+    case 'orders': {
+      const owned = [...new Set(ctx.paidOrders.flatMap(o => o.items))].filter(Boolean);
+      const lines = [owned.length ? `Your current plan: ${owned.join(', ')}.` : 'You do not have a paid plan yet.'];
+      if (ctx.orders.length) lines.push('', 'Your packages and orders:', ...ctx.orders.slice(0, 5).map(orderLine));
+      if (ctx.upcoming.length) lines.push('', 'Your next session:', apptLine(ctx.upcoming[0]));
+      return say(lines.join('\n'), { links: [{ label: 'My orders', url: 'account#orders' }, { label: 'See available plans', url: 'packages' }], options: HELPED });
+    }
     case 'refund': {
       const r = await chatEngine.answerQuestion('refund policy', {}, user);
       return say(r.text + '\n\nIf you would like a refund for a specific booking or order, a counsellor can look into it with you here.', { links: [{ label: 'Refund & Cancellation Policy', url: 'refund-policy' }], options: HELPED });
@@ -453,7 +459,7 @@ function supportTopicFromText(t) {
   if (/\b(link|join|joining|video call|meeting link|zoom|google meet)\b/.test(t)) return 'link';
   if (/\b(bill|bills|invoice|receipt|gst)\b/.test(t)) return 'bill';
   if (/\b(password|log ?in|login|otp|verification code|my account|update (my )?(name|mobile|number|email))\b/.test(t)) return 'account';
-  if (/\b(my (order|orders|package|packages|plan))\b/.test(t)) return 'orders';
+  if (/\b(my (order|orders|package|packages|plan|subscription)|(my|current|active) (current |active )?(plan|package|subscription))\b/.test(t)) return 'orders';
   if (/\b(my (appointment|appointments|booking|bookings|session|sessions)|when is my|booking status|appointment status)\b/.test(t)) return 'appts';
   return null;
 }
@@ -471,6 +477,71 @@ async function answerQuestion(text, st, user) {
     return { reply: say('I want to be sure you get the right answer to this. I can connect you with a counsellor who will reply here, or you can ask me in other words.', { options: [HUMAN, SUPPORT] }), matched: false };
   }
   return { reply: say(r.text, { options: [...chips, HUMAN], links }), matched: true };
+}
+
+// ---------------------------------------------------------------------------
+// "I want a demo", "I cannot pay", "too costly" and questions about the price
+// ---------------------------------------------------------------------------
+const ABOUT_OTHERS = /\b(husband|wife|pati|patni|biwi|saas|sasural|in-?laws?|mother|father|parents|brother|sister|partner|boyfriend|girlfriend|son|daughter|he|she|they|wo|woh|uska|uski|fight\w*|argu\w*|jhagd\w*)\b/;
+const ABOUT_US = /\b(session|sessions|counsel\w*|consult\w*|therapy|doctor|mediation|demo|trial|spouzy|fees?|package|packages|plan|plans|book\w*|yahan|here)\b/;
+const PAYMENT_TROUBLE = /\b(refund|debited|deducted|twice|already paid|paid already|money back|invoice|bill)\b/;
+const WANTS_DEMO = /\b(demo|free trial|trial (session|class|call|consult\w*|counsel\w*)|sample session|(try|test) (it |this |once |one |you )?(first|before|once)|(first|before) (try|trial))\b/;
+const CANNOT_PAY = [
+  /\b(don'?t|do not|can'?t|cannot|won'?t|will not|not able to|unable to|not ready to|not willing to) (want to |wanna |like to |be able to )?(pay|afford|spend)\b/,
+  /\bwithout (pay\w*|money|any (payment|charge|cost|money))\b/,
+  /\b(have no|don'?t have|do not have|haven'?t got|no|low|less) (any |enough |much |so much |that much )?(money|budget|paise|paisa)\b/,
+  /\b(bina|bagair) (paise|paisa|pese|fees?|payment|kharch)\b/,
+  /\b(paise|paisa|pese|budget|fees?|payment) (abhi |to |toh )?(nahi|nahin|nhi|nai)\b/,
+  /\b(paise|paisa|pese|fees?) (bhi )?(kam|nahi de|nahin de)\b/
+];
+const TOO_COSTLY = /\b(costly|expensive|unaffordable|mehn?ga|mehn?gi|mehn?ge|mahan?ga|mahan?gi|mahe?nga)\b|\b(fees?|price|prices|charges?|rates?|cost) (is|are|hai|bahut|bohot)?\s*(too |very |so |bahut |bohot )(high|much|zyada|jyada)\b/;
+const FREE_WORD = /\b(free|muft|no cost|free of cost)\b/;
+
+/** The client does not want to pay (yet), or asks for a demo: 'demo' | 'nopay' | 'costly' | null */
+function wantsFree(t) {
+  if (!t || PAYMENT_TROUBLE.test(t)) return null;
+  if (ABOUT_OTHERS.test(t) && !ABOUT_US.test(t)) return null; // "my husband does not pay for the house" is a worry, not a price talk
+  if (WANTS_DEMO.test(t)) return 'demo';
+  if (CANNOT_PAY.some(re => re.test(t))) return 'nopay';
+  if (TOO_COSTLY.test(t)) return 'costly';
+  if (FREE_WORD.test(t) && !/\b(feel free|(am|i'm|are you|never|not|kabhi|when) free|free (time|on|at|today|tomorrow|now))\b/.test(t) &&
+    (t.split(' ').length <= 5 || ABOUT_US.test(t) || /\bfree (me|mein|mai|main) \b/.test(t))) return 'demo';
+  return null;
+}
+
+/** A question about SPOUZY's prices */
+function asksPrice(t) {
+  if (!t || PAYMENT_TROUBLE.test(t) || /\b(school|college|tuition|lawyer|court|vakil|cost of living)\b/.test(t)) return false;
+  if (/\b(fee|fees|price|prices|pricing|charges)\b/.test(t) && t.split(' ').length <= 16) return true;
+  const other = ABOUT_OTHERS.test(t) && !ABOUT_US.test(t);
+  if (other || /\b(time|long|din|days|waqt|samay|sessions|years|saal)\b/.test(t)) return false;
+  if (/\b(cost|costs|rate|rates|charge)\b/.test(t)) return true;
+  return /\bhow much\b|\bkitn[aei]\b/.test(t) && (t.split(' ').length <= 4 || ABOUT_US.test(t) || /\b(pay|paise|paisa|rupees?|rs|lagega|lagenge|lagta)\b/.test(t));
+}
+
+/** What a client can have without paying; every date and price comes from the live settings */
+async function freeReply(st, user, out, why) {
+  const [d, c] = await Promise.all([chatEngine.knowledge(), B.checks(user)]);
+  const benefit = !!(c.benefit && c.benefit.active);
+  const name = first(user) ? ', ' + first(user) : '';
+  const from = B.windowFor('free', benefit).earliest;
+  st.step = 'open';
+  const lines = [why === 'costly'
+    ? `I understand${name}. You do not have to pay anything to begin with us.`
+    : why === 'nopay' ? `That is completely fine${name}. You do not have to pay anything to begin with us.`
+      : `Of course${name}. You can try SPOUZY first, without paying anything.`];
+  lines.push('');
+  if (c.activeBooking) lines.push('• Your free session: you already have a session booked with us, so you can book the next one after it.');
+  else lines.push(`• Your free session (demo): 30 minutes with our specialist. ${benefit ? 'With your approved ID, you can book it from today.' : `Dates are open from ${fmtDate(from)}.`}`);
+  lines.push('• Right now: ask me anything here, or write to a counsellor in this chat. There is no charge for chatting.');
+  if (!benefit && !c.activeBooking) lines.push('• Students and ex-servicemen with an approved ID can book the free session from today.');
+  const prices = d.services.map(s => s.price30).filter(n => n > 0);
+  if (why === 'costly' && prices.length) lines.push('', `If you would like a paid session later, it starts at ${inr(Math.min(...prices))} for 30 minutes.`);
+  out.replies.push(say(lines.join('\n'), {
+    options: [c.activeBooking ? { id: 'sup:appts', label: 'My appointments' } : { id: 'bookfree', label: 'Book my free session' }, st.inQueue ? null : HUMAN, { id: 'q:prices', label: 'See prices' }].filter(Boolean),
+    links: [{ label: 'Free guides to read', url: 'blog' }]
+  }));
+  return out;
 }
 
 function pick(list, id, prefix) {
@@ -515,6 +586,14 @@ function matchOption(text, step, st) {
   return null;
 }
 
+/** Ask the pre-counselling questions one by one; each can be skipped */
+function startQuestions(st, out) {
+  st.step = nextStep(st);
+  if (st.step === 'summary') { st.step = 'open'; return; }
+  out.replies.push(say('So that your counsellor understands you before you even meet, I will ask a few short questions. You can skip any of them, or ask to book or talk to a counsellor at any time.'));
+  out.replies.push(ask(st.step, st));
+}
+
 async function goToService(st, s, out) {
   st.a = { service: s.id };
   out.service_slug = s.id;
@@ -534,12 +613,9 @@ async function goToService(st, s, out) {
     }));
     return out;
   }
-  st.step = 'consent';
   const desc = await pageText(s.page);
   out.replies.push(say(`Thank you for trusting us with this. ${s.label}${desc ? ': ' + desc : '.'}`));
-  out.replies.push(say('May I ask you a few gentle questions, so that your counsellor understands you before you even meet? You can skip any of them.', {
-    options: [{ id: 'yes', label: 'Yes, please' }, { id: 'more', label: `First tell me more about ${s.label.toLowerCase()}` }, HUMAN]
-  }));
+  startQuestions(st, out);
   return out;
 }
 
@@ -552,9 +628,9 @@ function bookSay(text, options, extra = {}) {
   return say(text, { options: [...options, { id: 'b_cancel', label: 'Not now' }], ...extra });
 }
 
-async function startBooking(st, user, out) {
+async function startBooking(st, user, out, onlyFree) {
   const c = await B.checks(user);
-  st.book = { from: null, benefit: !!(c.benefit && c.benefit.active), verification: c.verification };
+  st.book = { from: null, benefit: !!(c.benefit && c.benefit.active), verification: c.verification, onlyFree: !!onlyFree };
   if (c.activeBooking) {
     const ctx = await context(user);
     const a = ctx.upcoming[0];
@@ -587,6 +663,10 @@ async function bookAskType(st, user, out, fromIntake) {
   const svc = await B.service(st.book.svc);
   if (!svc) { st.book.svc = null; return bookAskService(st, user, out); }
   const free = B.windowFor('free', st.book.benefit);
+  if (st.book.onlyFree) { // the client asked for the free session: no question about paid ones
+    st.book.onlyFree = false;
+    return bookFree(st, user, out, `Wonderful, I will book your free session for ${svc.name}. It is 30 minutes, and there is nothing to pay.`);
+  }
   const opts2 = [];
   const freeNote = st.book.benefit ? 'Available from today with your verified ID' : `Dates from ${fmtDate(free.earliest)}`;
   opts2.push({ id: 'b_type:free', label: 'Free first consultation (30 min)', hint: freeNote });
@@ -597,6 +677,16 @@ async function bookAskType(st, user, out, fromIntake) {
   if (!st.book.benefit && st.book.verification === 'pending') intro += ' Your student / ex-servicemen ID is still being reviewed; once it is approved, free consultations open from today.';
   out.replies.push(bookSay(intro, opts2));
   return out;
+}
+
+/** Free session: keeps what the client already chose, and goes on to how / which day */
+async function bookFree(st, user, out, text) {
+  st.book.type = 'free';
+  st.book.dur = 30;
+  st.book.from = null;
+  st.book.time = null;
+  out.replies.push(say(text));
+  return st.book.mode ? bookAskDate(st, user, out) : bookAskMode(st, user, out);
 }
 
 async function bookAskMode(st, user, out) {
@@ -719,6 +809,10 @@ function bookMatch(text, st, lastOptions) {
   const t = norm(text);
   if (!t || !lastOptions) return null;
   const ids = lastOptions.map(o => o.id);
+  if (st.step !== 'b_svc' && wantsFree(t)) { // "I cannot pay" while booking: the free session
+    if (ids.includes('b_type:free')) return 'b_type:free';
+    if (st.book && st.book.type === 'paid') return 'b_free';
+  }
   if (/^(no|not now|cancel|stop|leave it|later|nahi|nahin|rehne do)\b/.test(t)) return 'b_cancel';
   if (st.step === 'b_review' && /^(yes|ok|okay|confirm|confirmed|book it|go ahead|haan|ha|ji|done|sure)\b/.test(t)) return 'b_confirm';
   if (st.step === 'b_time') {
@@ -780,6 +874,7 @@ async function bookingStep(st, user, id, text, out) {
   }
   if (id && id.startsWith('b_svc:')) { st.book.svc = id.slice(6); return bookAskType(st, user, out); }
   if (id === 'b_type_again') return bookAskType(st, user, out);
+  if (id === 'b_free') return bookFree(st, user, out, 'Of course. I have changed it to the free session: 30 minutes, and there is nothing to pay.');
   if (id && id.startsWith('b_type:')) {
     const k = id.slice(7);
     st.book.type = k === 'free' ? 'free' : 'paid';
@@ -828,8 +923,10 @@ const FEELINGS = [
   [/\b(child|children|kids?|son|daughter|parenting)\b/, 'parenting has been weighing on you', null],
   [/\b(harass\w*|boss|colleague|workplace|office)\b/, 'something at work has made you feel unsafe', 'posh'],
   [/\b(break ?up|broke up|ex|heart ?break|moving on|move on)\b/, 'you are going through a breakup', 'rel'],
+  [/\b(interfere\w*|not listening|does ?n'?t listen|communicat\w*|not talking)\b/, 'it has become hard to talk and be heard', null],
   [/\b(wedding|engage\w*|fianc\w*|rishta|arranged marriage|getting married|shaadi)\b/, 'you are preparing for marriage', 'pre'],
-  [/\b(girlfriend|boyfriend|dating|my partner|relationship)\b/, 'your relationship needs some care', 'rel']
+  [/\b(girlfriend|boyfriend|dating|my partner|relationship)\b/, 'your relationship needs some care', 'rel'],
+  [/\b(husband|wife|spouse|my marriage)\b/, 'your marriage needs some care', 'post']
 ];
 
 function understand(text) {
@@ -863,10 +960,8 @@ async function openQuestion(st, user, text, out) {
   const feel = u.feelings.length ? `It sounds like ${u.feelings.join(', and ')}. ` : '';
   out.replies.push(say(`Thank you for trusting me with this${name ? ', ' + name : ''}. ${feel}That can feel really heavy, and you have done the right thing by reaching out. You are not alone in this; many people we help have felt exactly the same.`));
   const desc = await pageText(s.page);
-  st.step = 'consent';
-  out.replies.push(say(`From what you have shared, our ${s.label.toLowerCase()} would be a gentle fit${desc ? ': ' + desc : '.'}\n\nMay I ask you a few short questions, so that your counsellor understands you before you even meet? Or, if you prefer, I can book a session for you or connect you with a counsellor now.`, {
-    options: [{ id: 'yes', label: 'Yes, please ask me' }, BOOK, { id: 'more', label: `Tell me more about ${s.label.toLowerCase()}` }, HUMAN]
-  }));
+  out.replies.push(say(`From what you have shared, our ${s.label.toLowerCase()} would be a gentle fit${desc ? ': ' + desc : '.'}`));
+  startQuestions(st, out);
   return out;
 }
 
@@ -925,6 +1020,14 @@ async function handle(state, user, input, hoursText) {
   return out;
 }
 
+function toCounsellor(st, user, out, hoursText) {
+  st.step = 'handoff';
+  out.handoff = true;
+  out.replies.push(say(`I do not want to guess on this${first(user) ? ', ' + first(user) : ''}. I have passed your chat to a SPOUZY counsellor, who will reply right here` +
+    (hoursText ? `. Our counsellors are available ${hoursText}` : '') + '. Meanwhile, you can keep writing to me.'));
+  return out;
+}
+
 async function handleInner(state, user, input, hoursText) {
   const st = state && state.step ? state : { step: 'menu', a: {} };
   if (st.step === 'welcome') st.step = 'menu';
@@ -934,6 +1037,7 @@ async function handleInner(state, user, input, hoursText) {
   let id = input.optionId || null;
   const out = { replies: [], state: st, handoff: false, urgent: false, service_slug: null };
   st.inQueue = !!input.waiting; // waiting for a counsellor: the assistant keeps the client company
+  st.covering = !!input.covering;
 
   if (text && isCrisis(text)) {
     out.urgent = true;
@@ -942,9 +1046,14 @@ async function handleInner(state, user, input, hoursText) {
     return out;
   }
 
+  // Asking for a person
+  const asked = String(text || '').trim().replace(/^((please|pls|kindly|hi|hello)[, ]+)?((i|we) (want|need|wish|would like|'d like)( to)? |i'd like( to)? |(can|could|may) (i|we|you) (please )?|let me )?/i, '').replace(/([ ,]+(please|pls|now))?[.!? ]*$/i, '');
+  if (!id && text && (/^(talk|speak|connect|chat)( me)?( to| with)? (a |the |your )?(counsel\w*|human|person|someone|team|doctor|real person)$/i.test(asked) || /^(talk|speak|connect|chat)( me)?( to| with)? (a |the |your )?(counsel\w*|human|person|someone|team|doctor|real person)|^(a |the |your )?(counsel\w*|human|agent|person|real person)$/i.test(asked) || /\b(counsel\w*|kisi) se baat\b/i.test(text))) id = 'human';
+
   // Booking, mobile number, call back: their own small conversations
   if (!id && text && /\b(book\w*|schedule|appointment)\b/.test(t) && !(st.a && st.a.service)) { const sv = serviceFromText(t); if (sv && service(sv).slug) st.a = { ...st.a, service: sv }; }
-  if (id === 'book' || (!id && text && !BOOK_STEPS.includes(st.step) && st.step !== 'p_phone' && /\b(book\w*|schedule|slot|slots|appointment)\b/.test(t) && !/\bmy (booking|bookings|appointment|appointments)\b|reschedul|cancel|when is|status|joining|link|refund/.test(t))) return startBooking(st, user, out);
+  if (id === 'book' || (!id && text && !BOOK_STEPS.includes(st.step) && st.step !== 'p_phone' && /\b(book\w*|schedule|slot|slots|appointment)\b/.test(t) && !/\bmy (booking|bookings|appointment|appointments)\b|reschedul|cancel|when is|status|joining|link|refund/.test(t) && !PAYMENT_TROUBLE.test(t))) return startBooking(st, user, out, !id && !!wantsFree(t));
+  if (id === 'bookfree' || /^q:book (a|my) free\b/i.test(id || '')) return startBooking(st, user, out, true);
   if ((id && (id.startsWith('b_'))) || (BOOK_STEPS.includes(st.step) && text && !id)) {
     if (!id && text && st.step !== 'b_phone' && st.step !== 'b_note') id = bookMatch(text, st, st.lastOpts) || null;
     return bookingStep(st, user, id, id ? '' : text, out);
@@ -955,12 +1064,41 @@ async function handleInner(state, user, input, hoursText) {
   if (!id && text && st.step !== 'cb_time' && /\b(call me|call back|callback|phone me|ring me)\b/.test(t)) id = 'callback';
   if (id === 'callback' || /^cb:/.test(id || '')) { const r = await callbackStep(st, user, id, out); if (r) return r; }
   if (id === 'wait') { out.replies.push(say(`Thank you so much for your patience${first(user) ? ', ' + first(user) : ''}. You are in the queue, and a counsellor will join you here as soon as they are free. Feel free to write anything you would like them to know.`)); return out; }
+  if (!id && text && !(st.step === 'concern' && st.awaitOwn)) {
+    const why = wantsFree(t);
+    if (why) return freeReply(st, user, out, why);
+    if (asksPrice(t)) { // always the prices that are in the admin right now
+      const sv = serviceFromText(t);
+      if (sv && !st.a.service) { st.a = { ...st.a, service: sv }; out.service_slug = sv; }
+      const r = await answerQuestion(text, st, user);
+      if (r.matched) {
+        out.replies.push(r.reply);
+        const again = ['situation', 'concern', 'attend', 'mode', 'lang', 'timing'].includes(st.step) ? ask(st.step, st) : null;
+        if (again) out.replies.push(say('Whenever you are ready, we can continue.'), again);
+        else st.step = 'open';
+        return out;
+      }
+    }
+  }
+  if (!id && text && ['menu', 'open', 'open_q', 'service', 'support-done'].includes(st.step) && !supportTopicFromText(t) && !(st.step === 'service' && matchOption(text, 'service', st))) {
+    if (/^(ok(ay)?|k|hmm+|yes|no|fine|good|great|nice|cool|alright|sure|haan|ha|ji|theek( hai)?|ac+ha|bye|goodbye|see you)[.! ]*$/.test(t)) {
+      st.step = 'open';
+      out.replies.push(menu('Sure. How else may I help you?'));
+      return out;
+    }
+    // a problem told in the client's own words: start collecting the details
+    const asking = /\?\s*$|^(what|how|why|when|where|which|who|can|could|do|does|is|are|will|kya|kaise|kitna)\b|\b(price|cost|fees?|packages?|plans?)\b/.test(t);
+    if (!asking && !st.done && understand(text).feelings.length) return openQuestion(st, user, text, out);
+  }
   if (st.step === 'open_q' && text && !id) return openQuestion(st, user, text, out);
 
   const answering = ['situation', 'concern', 'attend', 'mode', 'lang', 'timing', 'service', 'support'].includes(st.step);
   if (!id && text && answering && !(st.step === 'concern' && st.awaitOwn)) id = matchOption(text, st.step, st);
-  if (!id && text && /^(talk|speak|connect|chat)( me)?( to| with)? (a |the |your )?(counsel\w*|human|person|someone|team|doctor|real person)|^(counsel\w*|human|agent|real person)$/i.test(text)) id = 'human';
 
+  if (id === 'human' && input.covering) {
+    out.replies.push(say('I have reminded your counsellor. They will reply to you right here as soon as they can.'));
+    return out;
+  }
   if (id === 'human' && input.waiting) {
     const pos = input.position || 1;
     out.replies.push(say(`You are already in the queue${first(user) ? ', ' + first(user) : ''}, and ${pos <= 1 ? 'you are next in line' : `you are number ${pos}`}. A SPOUZY counsellor will join you right here as soon as they are free. Until then, I am happy to help you with anything.`, { options: [BOOK, SUPPORT, ASK] }));
@@ -1106,6 +1244,8 @@ async function handleInner(state, user, input, hoursText) {
     const topic = supportTopicFromText(t);
     if (topic && !answering) { st.step = 'support-done'; out.replies.push(await supportAnswer(topic, user)); return out; }
     const r = await answerQuestion(text, st, user);
+    // no answer found: hand the chat to a counsellor instead of guessing
+    if (r.matched === false && !st.inQueue && (!answering || st.step === 'service')) return toCounsellor(st, user, out, hoursText);
     out.replies.push(r.reply);
     if (answering && st.step !== 'support' && st.step !== 'service') {
       out.replies.push(say('Whenever you are ready, we can continue.'));

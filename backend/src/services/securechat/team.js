@@ -1,7 +1,8 @@
 /**
  * SPOUZY Secure Chat team access.
  *  - A team member signs up in the team app with a company email (for example name@spouzy.com) and a
- *    password. When email codes are on, the email is confirmed with a 6-digit code first.
+ *    password. When email codes are on, the email is confirmed with a 6-digit code first. If the code
+ *    cannot be sent or does not arrive, the request goes to the administrator without it.
  *  - The account waits for an administrator (Admin → Secure Chat → Team access). Only after approval can
  *    the member log in to the team app. Administrators can also disable or remove access.
  */
@@ -62,7 +63,7 @@ function statusMessage(status) {
   }[status] || 'Please contact the SPOUZY administrator.';
 }
 
-async function createMember({ first_name, last_name, email, phone, password_hash }) {
+async function createMember({ first_name, last_name, email, phone, password_hash, unconfirmed = false }) {
   const role = await Role.findOne({ where: { slug: 'chat_counsellor' } });
   if (!role) throw fail('Secure Chat is not set up yet. Please ask the administrator to run the database update (npm run db:migrate).', 503);
   if (await User.findOne({ where: { email } })) throw fail('An account with this email already exists. Please log in.', 409);
@@ -70,27 +71,44 @@ async function createMember({ first_name, last_name, email, phone, password_hash
   await Member.create({ user_id: user.id, status: 'pending' });
   await require('../notification.service').notify('securechat_team_request', {
     title: `Secure Chat team access request: ${first_name} ${last_name}`.trim(),
-    message: `${email} asked for access to the SPOUZY Secure Chat team app. Approve or reject it in Secure Chat → Team access.`,
+    message: `${email} asked for access to the SPOUZY Secure Chat team app. Approve or reject it in Secure Chat → Team access.${unconfirmed ? ' The email was NOT confirmed with a code: please check with this person before you approve.' : ''}`,
     link: '/secure-chat',
     entityType: 'SecureChatTeamMember',
     entityId: user.id
   });
-  return { pending: true, message: statusMessage('pending') };
+  return { pending: true, unconfirmed, message: statusMessage('pending') };
 }
 
-/** Step 1 of sign-up. With email codes on, a code is emailed and the account is created in step 2. */
+let mailFailedAt = 0;
+const MAIL_RETRY_MS = 10 * 60 * 1000; // after a failed email, new requests do not wait for the mail server again
+
+/**
+ * Step 1 of sign-up. With email codes on, a code is emailed and the account is created in step 2.
+ * If the email cannot be sent, the request goes straight to the administrator.
+ */
 async function register(body, ip) {
   const v = await validate(body);
   const password_hash = await hashPassword(v.password);
   const mailService = require('../mail.service');
-  if (await mailService.isEnabled()) {
+  if (!await mailService.isEnabled()) return createMember({ ...v, password_hash });
+  if (Date.now() - mailFailedAt < MAIL_RETRY_MS) return createMember({ ...v, password_hash, unconfirmed: true });
+  try {
     const challenge = await require('../otp.service').start({
       purpose: 'team_signup', email: v.email, name: v.first_name, ip,
       payload: { first_name: v.first_name, last_name: v.last_name, phone: v.phone, password_hash }
     });
     return { otp_required: true, challenge };
+  } catch (err) {
+    if (err.publicCode !== 'MAIL_FAILED') throw err;
+    mailFailedAt = Date.now();
+    return createMember({ ...v, password_hash, unconfirmed: true });
   }
-  return createMember({ ...v, password_hash });
+}
+
+/** The code did not arrive: send the request to the administrator without it */
+async function requestWithoutCode(body) {
+  const { row, payload } = await require('../otp.service').takeTeamRequest(body.challenge_id);
+  return createMember({ first_name: payload.first_name, last_name: payload.last_name, email: row.email, phone: payload.phone, password_hash: payload.password_hash, unconfirmed: true });
 }
 
 async function verifyRegister(body) {
@@ -189,4 +207,4 @@ async function pendingCount() {
   return Member.count({ where: { status: 'pending' } });
 }
 
-module.exports = { register, verifyRegister, resendCode, loginGate, canUse, list, decide, pendingCount, statusMessage };
+module.exports = { register, requestWithoutCode, verifyRegister, resendCode, loginGate, canUse, list, decide, pendingCount, statusMessage };

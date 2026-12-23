@@ -10,7 +10,7 @@ const multer = require('multer');
 const rateLimit = require('express-rate-limit');
 const router = express.Router();
 
-const { authenticate } = require('../middlewares/auth.middleware');
+const { authenticate, CLIENT_COOKIE, ADMIN_COOKIE } = require('../middlewares/auth.middleware');
 const { authLimiter } = require('../middlewares/rateLimit.middleware');
 const { hasPermission, getEffectivePermissions } = require('../middlewares/rbac.middleware');
 const chat = require('../services/securechat/chat');
@@ -18,6 +18,7 @@ const team = require('../services/securechat/team');
 const push = require('../services/securechat/push');
 const media = require('../services/securechat/media');
 const authService = require('../services/auth.service');
+const { Session } = require('../models');
 
 const limiter = (max, windowMs, message, key) => rateLimit({
   windowMs, max, standardHeaders: true, legacyHeaders: false,
@@ -84,7 +85,53 @@ router.get('/config', handle(() => chat.publicConfig()));
 
 router.post('/team/register', registerLimiter, handle(req => team.register(req.body || {}, clientIp(req))));
 router.post('/team/register/verify', codeLimiter, handle(req => team.verifyRegister(req.body || {})));
+router.post('/team/register/without-code', registerLimiter, handle(req => team.requestWithoutCode(req.body || {})));
 router.post('/team/register/resend', registerLimiter, handle(req => team.resendCode(req.body || {})));
+
+// The team app has its own login cookie, so a counsellor signing in never replaces a client's login
+// in the same browser (and logging out of one never logs out the other).
+const TEAM_COOKIE = 'spouzy_team';
+const TEAM_DAYS = 7;
+const DAY = 24 * 60 * 60 * 1000;
+const LOGGED_OUT = 'out'; // set by "Log out", so an admin panel login does not open the team app again by itself
+const setTeamCookie = (res, value) => res.cookie(TEAM_COOKIE, value, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: TEAM_DAYS * DAY });
+
+async function teamSession(req, res, next) {
+  try {
+    const longPoll = req.path === '/updates'; // its late answer must never set or clear a login cookie
+    let token = req.cookies[TEAM_COOKIE];
+    let session = token && token !== LOGGED_OUT ? await authService.validateSession(token) : null;
+    if (!session && token !== LOGGED_OUT) {
+      if (token && !longPoll) res.clearCookie(TEAM_COOKIE);
+      // An administrator already signed in to the admin panel may open the team app. It gets its own login
+      // there, so a client logging in on the same browser later does not end it.
+      let own = null;
+      for (const name of [ADMIN_COOKIE, CLIENT_COOKIE]) {
+        if (!own && req.cookies[name]) own = await authService.validateSession(req.cookies[name]);
+        if (own && !team.canUse(own.user)) own = null;
+      }
+      if (own) {
+        session = own;
+        token = null;
+        if (req.method === 'GET' && req.path === '/me') {
+          token = require('crypto').randomUUID();
+          await Session.create({ id: token, user_id: own.user.id, ip_address: own.ip_address, user_agent: own.user_agent, expires_at: new Date(Date.now() + TEAM_DAYS * DAY) });
+          setTeamCookie(res, token);
+        }
+      }
+    } else if (session && !longPoll && new Date(session.expires_at).getTime() - Date.now() < (TEAM_DAYS - 1) * DAY) {
+      // in use: stays logged in until "Log out"
+      await session.update({ expires_at: new Date(Date.now() + TEAM_DAYS * DAY) });
+      setTeamCookie(res, token);
+    }
+    if (!session) return res.status(401).json({ success: false, message: 'Please log in to the team app.' });
+    req.sessionId = token;
+    req.token = token;
+    req.session = session;
+    req.user = session.user;
+    next();
+  } catch (err) { fail(res, err); }
+}
 
 router.post('/team/login', authLimiter, async (req, res) => {
   try {
@@ -101,7 +148,7 @@ router.post('/team/login', authLimiter, async (req, res) => {
       await authService.logout(result.token).catch(() => {});
       return res.status(403).json({ success: false, message: 'This account does not have access to the Secure Chat team app. Please ask the administrator.' });
     }
-    res.cookie('spouzy_session', result.token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 7 * 24 * 60 * 60 * 1000 });
+    setTeamCookie(res, result.token);
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, data: { user: { id: result.user.id, name: result.user.name, email: result.user.email } } });
   } catch (err) { fail(res, err); }
@@ -139,7 +186,12 @@ router.use('/me', client);
 // Team app
 // ---------------------------------------------------------------------------
 const teamApp = express.Router();
-teamApp.use(authenticate);
+teamApp.use(teamSession);
+teamApp.post('/logout', handle(async (req, res) => {
+  await authService.logout(req.sessionId);
+  setTeamCookie(res, LOGGED_OUT);
+  return { ok: true };
+}));
 teamApp.use((req, res, next) => {
   if (!team.canUse(req.user)) {
     return res.status(403).json({ success: false, code: 'NO_TEAM_ACCESS', message: 'This account does not have access to the Secure Chat team app.' });

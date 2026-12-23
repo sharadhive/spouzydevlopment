@@ -19,7 +19,8 @@ const { CLINICS, SERVICE_TOPICS, PAGES, TYPOS, CRISIS_WORDS } = require('../conf
 const { todayIST } = require('../config/time');
 
 const WEBSITE_DIR = path.resolve(__dirname, '../../../website');
-const CACHE_MS = 60 * 1000;
+const CACHE_MS = 5 * 1000; // short, so an update in the admin shows in the chat at once, also when the hosting runs several copies of the app
+const PAGES_MS = 60 * 1000; // how often the website's page files are checked for changes
 const MAX_TEXT = 500;
 
 // ----------------------------------------------------------------------------
@@ -148,7 +149,7 @@ function detectIntents(norm) {
 }
 
 // ----------------------------------------------------------------------------
-// Live data (cached for a minute; FAQ changes clear the cache)
+// Live data (cached for a few seconds; saving in the admin clears the cache)
 // ----------------------------------------------------------------------------
 let cache = { at: 0 };
 
@@ -185,6 +186,24 @@ function parsePageIndex() {
   return out;
 }
 
+// The pages' titles and descriptions are read again when a page file was changed or uploaded (no restart needed)
+let pagesAt = 0;
+let pagesStamp = '';
+function pageIndex() {
+  if (cache.pages && Date.now() - pagesAt < PAGES_MS) return cache.pages;
+  pagesAt = Date.now();
+  let stamp = '';
+  try {
+    stamp = fs.readdirSync(WEBSITE_DIR).filter(f => f.endsWith('.htm')).map(f => {
+      const st = fs.statSync(path.join(WEBSITE_DIR, f));
+      return `${f}:${st.size}:${st.mtimeMs}`;
+    }).join('|');
+  } catch (e) { stamp = ''; }
+  if (cache.pages && stamp === pagesStamp) return cache.pages;
+  pagesStamp = stamp;
+  return parsePageIndex();
+}
+
 async function data() {
   if (Date.now() - cache.at < CACHE_MS) return cache;
   const shopService = require('./shop.service');
@@ -213,7 +232,7 @@ async function data() {
     // FAQs from the admin (copied from the website in migration 9); the page text is only a fallback
     faqs: (faqs.length ? faqs.map(f => ({ id: f.id, question: f.question, answer: stripHtml(f.answer_html), source: 'admin', pages: faqPages(f) })) : parseSiteFaqs())
       .map(f => ({ ...f, qTokens: new Set(normalize(f.question).tokens.filter(w => !STOP.has(w) && w.length > 2)) })),
-    pages: cache.pages || parsePageIndex(),
+    pages: pageIndex(),
     openings: openings.map(o => o.title),
     freeEarliest: freeWindow.earliest
   };
